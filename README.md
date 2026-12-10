@@ -196,7 +196,7 @@ return {
 
 Коротко:
 
-1. Мод ловит `GameTimerClear` у `BP_GameMode_cLeon_C` — игрушка вызывает его
+1. Мод ловит `GameTimerClear` у `BP_GameMode_cLeon_C` — игра вызывает его
    **до** того, как стартовый граф Chicken скопирует `ChickenHunterWait` в
    `CurrentTimer`.
 2. На этот момент проверяет: мы хост (`HasAuthority`), класс тот самый, режим
