@@ -52,6 +52,12 @@ CONFIG_KEYS = (
     "allow_unverified_session", "restore_on_exit", "debug_log",
 )
 
+# Player-facing documentation is maintained in every language; maintainer docs
+# (HOW-IT-WORKS, TESTING, RELEASING) are Russian only and are not listed here.
+USER_DOCS = ("README", "docs/INSTALL", "docs/CONFIG", "docs/LIMITATIONS")
+LANGUAGE_SUFFIXES = ("", ".en", ".zh-CN")
+README_FILES = tuple(f"README{suffix}.md" for suffix in LANGUAGE_SUFFIXES)
+
 
 class Findings:
     def __init__(self) -> None:
@@ -248,6 +254,52 @@ def check_markdown_links(findings: Findings) -> None:
                 findings.error(f"broken anchor in {path.relative_to(REPO_ROOT)}: {target}")
 
 
+def check_translations(findings: Findings) -> None:
+    """Every player-facing document exists in RU/EN/ZH and cross-links the others."""
+    version = mod_version()
+
+    for base in USER_DOCS:
+        for suffix in LANGUAGE_SUFFIXES:
+            relative = f"{base}{suffix}.md"
+            if not (REPO_ROOT / relative).is_file():
+                findings.error(f"missing translation: {relative}")
+
+    for name in README_FILES:
+        path = REPO_ROOT / name
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for other in README_FILES:
+            if other != name and f"]({other})" not in text:
+                findings.error(f"{name} has no language link to {other}")
+        if f"v{version}" not in text:
+            findings.error(f"{name} does not mention v{version}")
+
+    for suffix in LANGUAGE_SUFFIXES:
+        config_doc = REPO_ROOT / f"docs/CONFIG{suffix}.md"
+        if not config_doc.is_file():
+            continue
+        text = config_doc.read_text(encoding="utf-8")
+        for key in CONFIG_KEYS:
+            if f"`{key}`" not in text:
+                findings.error(f"docs/CONFIG{suffix}.md does not document '{key}'")
+
+    for base in USER_DOCS:
+        for suffix in LANGUAGE_SUFFIXES:
+            path = REPO_ROOT / f"{base}{suffix}.md"
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8")
+            for other in LANGUAGE_SUFFIXES:
+                if other == suffix:
+                    continue
+                sibling = f"{base.rsplit('/', 1)[-1]}{other}.md"
+                if f"]({sibling})" not in text:
+                    findings.error(
+                        f"{path.relative_to(REPO_ROOT)} has no language switch link to {sibling}"
+                    )
+
+
 def main() -> int:
     findings = Findings()
     check_mod_tree(findings)
@@ -257,6 +309,7 @@ def main() -> int:
     check_versions(findings)
     check_docs(findings)
     check_markdown_links(findings)
+    check_translations(findings)
     return findings.report()
 
 

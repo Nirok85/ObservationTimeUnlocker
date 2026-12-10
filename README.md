@@ -21,6 +21,8 @@
 [![Release](https://img.shields.io/github/v/release/Nirok85/ObservationTimeUnlocker)](https://github.com/Nirok85/ObservationTimeUnlocker/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+**Язык:** **Русский** · [English](README.en.md) · [中文](README.zh-CN.md)
+
 ---
 
 ## Содержание
@@ -39,6 +41,7 @@
 - [Статус проверки](#статус-проверки)
 - [Сборка и тесты](#сборка-и-тесты)
 - [Структура репозитория](#структура-репозитория)
+- [Многоязычная документация](#многоязычная-документация)
 - [Лицензия и благодарности](#лицензия-и-благодарности)
 
 ---
@@ -331,6 +334,24 @@ python tools\build_release.py --check              # сверить архив �
 
 ---
 
+## Многоязычная документация
+
+| Документ | Русский | English | 中文 |
+| --- | --- | --- | --- |
+| Описание | **README.md** | [README.en.md](README.en.md) | [README.zh-CN.md](README.zh-CN.md) |
+| Установка | [docs/INSTALL.md](docs/INSTALL.md) | [docs/INSTALL.en.md](docs/INSTALL.en.md) | [docs/INSTALL.zh-CN.md](docs/INSTALL.zh-CN.md) |
+| Настройка | [docs/CONFIG.md](docs/CONFIG.md) | [docs/CONFIG.en.md](docs/CONFIG.en.md) | [docs/CONFIG.zh-CN.md](docs/CONFIG.zh-CN.md) |
+| Ограничения | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | [docs/LIMITATIONS.en.md](docs/LIMITATIONS.en.md) | [docs/LIMITATIONS.zh-CN.md](docs/LIMITATIONS.zh-CN.md) |
+
+Документация для игрока есть на трёх языках. Документация для мейнтейнера
+([HOW-IT-WORKS](docs/HOW-IT-WORKS.md), [TESTING](docs/TESTING.md),
+[RELEASING](docs/RELEASING.md)) пока только на русском: команды и фрагменты логов в
+ней универсальны, а комментарии в коде — на английском. При переводе сохраняйте ту же
+структуру разделов; `tools/lint_lua.py` проверяет, что языковые версии на месте и что
+переключатели языка в README не расходятся.
+
+---
+
 ## Лицензия и благодарности
 
 Код — [MIT](LICENSE).
@@ -351,4 +372,5 @@ python tools\build_release.py --check              # сверить архив �
 разбора, сделанного при разработке `SizeScoreMod`. Все автоматические проверки
 воспроизводимы командами из раздела [Сборка и тесты](#сборка-и-тесты).
 
-Английская версия: [README.en.md](README.en.md).
+Английская версия: [README.en.md](README.en.md). Китайская версия:
+[README.zh-CN.md](README.zh-CN.md).

@@ -24,6 +24,10 @@
   каждый ключ из `config_defaults.lua` там описан) и таблица в `README.md` /
   `README.en.md`.
 - Если изменилось поведение — `docs/HOW-IT-WORKS.md` и `docs/LIMITATIONS.md`.
+- Если правится документация для игрока — обновите **все** языковые версии
+  (`README.md` / `README.en.md` / `README.zh-CN.md`, `docs/INSTALL*`,
+  `docs/CONFIG*`, `docs/LIMITATIONS*`). Lint проверяет, что версии на месте,
+  переключатели языка взаимны, а ключи конфига описаны в каждом `CONFIG`.
 - Число автотестов в `README.md`, `README.en.md` и `docs/TESTING.md`, если оно
   изменилось.
 

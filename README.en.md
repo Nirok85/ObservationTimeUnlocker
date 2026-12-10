@@ -20,7 +20,7 @@ with the mod: [ loading ] -----------------------> hunt
 [![Release](https://img.shields.io/github/v/release/Nirok85/ObservationTimeUnlocker)](https://github.com/Nirok85/ObservationTimeUnlocker/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-*Русская версия: [README.md](README.md).*
+**Language:** [Русский](README.md) · **English** · [中文](README.zh-CN.md)
 
 ---
 
@@ -40,6 +40,7 @@ with the mod: [ loading ] -----------------------> hunt
 - [Verification status](#verification-status)
 - [Build and test](#build-and-test)
 - [Repository layout](#repository-layout)
+- [Documentation languages](#documentation-languages)
 - [License and credits](#license-and-credits)
 
 ---
@@ -83,7 +84,7 @@ backs up `mods.txt`):
 
 Everything above is configurable in
 [`Scripts/config.lua`](Mod/ObservationTimeUnlocker/Scripts/config.lua) without
-editing code: see [Configuration](#configuration) and [docs/CONFIG.md](docs/CONFIG.md).
+editing code: see [Configuration](#configuration) and [docs/CONFIG.en.md](docs/CONFIG.en.md).
 
 ---
 
@@ -108,7 +109,7 @@ UE4SS itself is not bundled. You need `UE4SS.dll` under
 ## Install
 
 Full walkthrough, manual install both ways, multiple game copies and install
-troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
+troubleshooting: [docs/INSTALL.en.md](docs/INSTALL.en.md).
 
 ```powershell
 # auto-detect the game
@@ -180,7 +181,7 @@ return {
 | `restore_on_exit` | `true` | Restore the original value when the round leaves the target state |
 | `debug_log` | `false` | Verbose policy logging |
 
-Full reference with validation rules: [docs/CONFIG.md](docs/CONFIG.md). Invalid
+Full reference with validation rules: [docs/CONFIG.en.md](docs/CONFIG.en.md). Invalid
 `target_wait` values (negative, non-numeric, NaN) fall back to `0` with a log
 warning instead of writing garbage into a game timer.
 
@@ -228,7 +229,7 @@ games.
   applying (the log shows the hooks did not install).
 - Offline and LAN need `allow_unverified_session = true`.
 
-Detailed version: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+Detailed version: [docs/LIMITATIONS.en.md](docs/LIMITATIONS.en.md).
 
 ---
 
@@ -310,6 +311,24 @@ so one commit always yields the same bytes. `SHA256SUMS.txt` is written next to 
 ├── dist/                          # local build output (git-ignored)
 └── Install-ObservationTimeUnlocker.ps1
 ```
+
+---
+
+## Documentation languages
+
+| Document | Русский | English | 中文 |
+| --- | --- | --- | --- |
+| Overview | [README.md](README.md) | **README.en.md** | [README.zh-CN.md](README.zh-CN.md) |
+| Install | [docs/INSTALL.md](docs/INSTALL.md) | [docs/INSTALL.en.md](docs/INSTALL.en.md) | [docs/INSTALL.zh-CN.md](docs/INSTALL.zh-CN.md) |
+| Configuration | [docs/CONFIG.md](docs/CONFIG.md) | [docs/CONFIG.en.md](docs/CONFIG.en.md) | [docs/CONFIG.zh-CN.md](docs/CONFIG.zh-CN.md) |
+| Limitations | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | [docs/LIMITATIONS.en.md](docs/LIMITATIONS.en.md) | [docs/LIMITATIONS.zh-CN.md](docs/LIMITATIONS.zh-CN.md) |
+
+Player documentation exists in all three languages. Maintainer documentation
+([HOW-IT-WORKS](docs/HOW-IT-WORKS.md), [TESTING](docs/TESTING.md),
+[RELEASING](docs/RELEASING.md)) is Russian only for now; its commands and log excerpts are
+language-neutral and the code comments are English. When translating, keep the same section
+structure: `tools/lint_lua.py` verifies that every language version exists and that the
+README language switchers stay consistent.
 
 ---
 
