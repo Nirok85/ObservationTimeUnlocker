@@ -306,7 +306,7 @@ python tools\build_release.py --check              # 校验压缩包与源码一
 ├── legacy/v0.1-prototype/         # 最初的原型，仅作历史记录
 ├── docs/                          # 安装、配置、原理、测试、发布
 ├── tools/                         # 打包、lint、依赖
-├── tests/                         # UE4SS 模拟、规范测试、运行器
+├── tests/                         # UE4SS 模拟、行为测试、运行器
 ├── dist/                          # 本地构建产物（不进 git）
 └── Install-ObservationTimeUnlocker.ps1
 ```
