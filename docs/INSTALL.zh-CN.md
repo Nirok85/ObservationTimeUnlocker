@@ -21,6 +21,8 @@
 在 UE4SS 4.x 中，`Mods` 文件夹位于 `ue4ss` **内部**，而不是与 `UE4SS.dll` 同级。如果你的
 目录结构是 `Win64\Mods`，请把模组放到 `mods.txt` 实际所在的位置。
 
+发布包中的 `INSTALL.txt` 提供了这些步骤的简短版本，无需打开仓库即可安装。
+
 ## 方式一：安装脚本
 
 下载发布包并解压，在包含 `Install-ObservationTimeUnlocker.ps1` 的目录中打开 PowerShell：

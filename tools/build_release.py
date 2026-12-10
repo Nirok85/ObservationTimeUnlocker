@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Build the ObservationTimeUnlocker release archive.
 
-The archive contains exactly one installable folder, so "extract into the UE4SS
-Mods directory" is the whole manual procedure:
+The archive is the minimum needed to install the mod: the installable folder and
+one short instruction file. Nothing else is shipped.
 
+    INSTALL.txt
     ObservationTimeUnlocker/
         enabled.txt
         Scripts/config.lua
@@ -30,8 +31,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MOD_DIR = REPO_ROOT / "Mod" / "ObservationTimeUnlocker"
+PACKAGING_DIR = REPO_ROOT / "packaging"
 DIST_DIR = REPO_ROOT / "dist"
 ARCHIVE_ROOT = "ObservationTimeUnlocker"
+INSTRUCTIONS_NAME = "INSTALL.txt"
 
 # Every shipped file, relative to MOD_DIR. Anything not listed is never packaged,
 # which keeps stray notes and local runtime files out of the release.
@@ -77,6 +80,14 @@ def collect(version: str) -> list[tuple[str, bytes]]:
     main_lua = (MOD_DIR / "Scripts" / "main.lua").read_text(encoding="utf-8")
     if f'local VERSION = "{version}"' not in main_lua:
         raise BuildError("version check failed for Scripts/main.lua")
+
+    instructions = PACKAGING_DIR / INSTRUCTIONS_NAME
+    if not instructions.is_file():
+        raise BuildError(f"missing {instructions.relative_to(REPO_ROOT)}")
+    instructions_text = instructions.read_text(encoding="utf-8")
+    if f"v{version}" not in instructions_text:
+        raise BuildError(f"{INSTRUCTIONS_NAME} does not mention v{version}")
+    entries.append((INSTRUCTIONS_NAME, instructions.read_bytes()))
     return entries
 
 

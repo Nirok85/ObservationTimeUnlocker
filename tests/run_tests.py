@@ -58,7 +58,8 @@ def stage_release() -> bool:
             problems.append("the archive is not reproducible: two builds differ")
 
         with zipfile.ZipFile(first) as archive:
-            expected = sorted(f"ObservationTimeUnlocker/{name}" for name in build_release.SHIPPED_FILES)
+            installed = [f"ObservationTimeUnlocker/{name}" for name in build_release.SHIPPED_FILES]
+            expected = sorted(installed + [build_release.INSTRUCTIONS_NAME])
             if sorted(archive.namelist()) != expected:
                 problems.append(f"unexpected archive layout: {sorted(archive.namelist())}")
 
@@ -74,11 +75,17 @@ def stage_release() -> bool:
             if archive.read("ObservationTimeUnlocker/enabled.txt").strip():
                 problems.append("enabled.txt in the archive is not empty")
 
+            instructions = archive.read(build_release.INSTRUCTIONS_NAME)
+            if instructions != (REPO_ROOT / "packaging" / "INSTALL.txt").read_bytes():
+                problems.append("INSTALL.txt in the archive differs from packaging/INSTALL.txt")
+            if b"ObservationTimeUnlocker : 1" not in instructions:
+                problems.append("INSTALL.txt does not mention the mods.txt entry")
+
         problems.extend(build_release.check(Path(temporary) / "a"))
 
         sums = Path(temporary) / "a" / "SHA256SUMS.txt"
         if not sums.is_file() or len(sums.read_text(encoding="utf-8").splitlines()) != (
-            len(build_release.SHIPPED_FILES) + 1
+            len(build_release.SHIPPED_FILES) + 2  # + INSTALL.txt + the archive itself
         ):
             problems.append("SHA256SUMS.txt is missing entries")
         else:

@@ -56,9 +56,10 @@ dist\ObservationTimeUnlocker-v1.0.0.zip
 dist\SHA256SUMS.txt
 ```
 
-Проверьте глазами: в ZIP ровно один корневой каталог `ObservationTimeUnlocker/`,
-внутри `enabled.txt` и `Scripts/` с четырьмя файлами. Сборка воспроизводима —
-повторный запуск из того же коммита даёт те же байты и тот же SHA-256.
+Проверьте глазами: в ZIP лежат `INSTALL.txt` в корне и каталог
+`ObservationTimeUnlocker/` с `enabled.txt` и `Scripts/` (четыре файла). Больше в
+архиве ничего нет — релиз минимальный. Сборка воспроизводима: повторный запуск из
+того же коммита даёт те же байты и тот же SHA-256.
 
 ## 5. Коммит и тег
 
@@ -78,21 +79,21 @@ git push origin v1.0.0
 ```powershell
 gh release create v1.0.0 `
   dist/ObservationTimeUnlocker-v1.0.0.zip `
-  dist/SHA256SUMS.txt `
-  Install-ObservationTimeUnlocker.ps1 `
   --title "v1.0.0 — без ожидания охотника в Chicken" `
   --notes-file docs/release-notes-v1.0.0.md
 ```
 
 Заметки к релизу пишутся отдельным файлом: короткая шапка, что изменилось, кому
-это нужно, требования, как обновляться и контрольная сумма. Тело не должно
+это нужно, требования, шаги установки и контрольная сумма. Тело не должно
 дублировать CHANGELOG целиком — только то, что важно игроку.
 
-В релиз кладутся три файла:
+В релиз кладётся **один** файл:
 
-- `ObservationTimeUnlocker-v1.0.0.zip` — то, что распаковывают в `Mods`;
-- `SHA256SUMS.txt` — чтобы сверить скачанное;
-- `Install-ObservationTimeUnlocker.ps1` — установщик без клонирования репозитория.
+- `ObservationTimeUnlocker-v1.0.0.zip` — мод и `INSTALL.txt` с шагами установки.
+
+Установщик (`Install-ObservationTimeUnlocker.ps1`) и `SHA256SUMS.txt` в релиз не
+входят: это удобство и проверка, а не необходимое для установки. Установщик лежит
+в репозитории, хеш архива пишется в заметках к релизу.
 
 ## 7. Проверить опубликованное
 
@@ -102,9 +103,10 @@ gh release download v1.0.0 --pattern '*.zip' --dir .\verify
 Get-FileHash .\verify\ObservationTimeUnlocker-v1.0.0.zip -Algorithm SHA256
 ```
 
-Сверьте хеш с `SHA256SUMS.txt`, распакуйте архив и убедитесь, что структура
-совпадает с [INSTALL.md](INSTALL.md). Затем откройте страницу релиза в браузере
-и проверьте, что разметка README и заметок отображается.
+Сверьте хеш с тем, что напечатал `tools/build_release.py`, и с заметками к релизу;
+распакуйте архив и убедитесь, что внутри только `INSTALL.txt` и каталог
+`ObservationTimeUnlocker/` со структурой из [INSTALL.md](INSTALL.md). Затем
+откройте страницу релиза в браузере и проверьте разметку заметок.
 
 ## 8. Если что-то пошло не так
 
@@ -122,5 +124,5 @@ Get-FileHash .\verify\ObservationTimeUnlocker-v1.0.0.zip -Algorithm SHA256
 - [ ] новые ключи описаны в `docs/CONFIG.md`;
 - [ ] `python tools\build_release.py --check` проходит;
 - [ ] коммит и тег запушены;
-- [ ] релиз создан с тремя ассетами;
+- [ ] релиз создан с одним ассетом (архив с модом и `INSTALL.txt`);
 - [ ] скачанный архив сверен по SHA-256 и распакован.

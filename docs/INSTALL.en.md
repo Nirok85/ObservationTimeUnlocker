@@ -22,6 +22,9 @@ Exact path to the mods folder:
 In UE4SS 4.x the `Mods` folder lives **inside** `ue4ss`, not next to `UE4SS.dll`. If your
 layout is `Win64\Mods`, put the mod where `mods.txt` actually is.
 
+The release archive contains `INSTALL.txt` with a short version of these steps, so you can
+install without opening the repository.
+
 ## Option 1: installer
 
 Download the release, extract the archive, open PowerShell in the folder that contains

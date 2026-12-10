@@ -104,7 +104,9 @@ def check_lua_syntax(findings: Findings) -> None:
 
 
 def check_source_text(findings: Findings) -> None:
-    sources = sorted(MOD_DIR.rglob("*")) + sorted((REPO_ROOT / "tests").glob("*.lua"))
+    sources = (sorted(MOD_DIR.rglob("*"))
+               + sorted((REPO_ROOT / "tests").glob("*.lua"))
+               + sorted((REPO_ROOT / "packaging").glob("*")))
     for path in sources:
         if not path.is_file():
             continue
@@ -188,6 +190,16 @@ def check_versions(findings: Findings) -> None:
             findings.warn("installer has no $ModVersion to compare")
         elif match.group(1) != version:
             findings.error(f"installer version {match.group(1)} != main.lua {version}")
+
+    instructions = REPO_ROOT / "packaging" / "INSTALL.txt"
+    if not instructions.is_file():
+        findings.error("packaging/INSTALL.txt is missing; the release archive would ship no instructions")
+    else:
+        text = instructions.read_text(encoding="utf-8")
+        if f"v{version}" not in text:
+            findings.error(f"packaging/INSTALL.txt does not mention v{version}")
+        if "ObservationTimeUnlocker : 1" not in text:
+            findings.error("packaging/INSTALL.txt does not tell the user the mods.txt line")
 
     defaults = (SCRIPTS_DIR / "config_defaults.lua").read_text(encoding="utf-8")
     for key in CONFIG_KEYS:

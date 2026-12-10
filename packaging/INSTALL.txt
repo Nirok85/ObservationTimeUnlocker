@@ -1,0 +1,54 @@
+ObservationTimeUnlocker v1.0.0
+=============================
+
+What this is
+  A UE4SS Lua mod for MECCHA CHAMELEON (Unreal Engine 5.6). It removes the
+  hunter wait in Chicken mode on the host of a private lobby that allows mods.
+  Lua only: no .dll, no game files.
+
+Requirements
+  UE4SS 4.0.0 must already be installed in the game.
+  Mods folder:  <Game>\Chameleon\Binaries\Win64\ue4ss\Mods\
+
+Install
+  1. Close the game.
+  2. Copy the folder "ObservationTimeUnlocker" into the Mods folder above.
+  3. Open mods.txt in that same folder and add one line:
+         ObservationTimeUnlocker : 1
+  4. Start the game, open <Game>\Chameleon\Binaries\Win64\ue4ss\UE4SS.log
+     and look for:
+         [ObservationTimeUnlocker] v1.0.0 loaded
+
+  The installed tree must look exactly like this:
+    Mods\ObservationTimeUnlocker\enabled.txt
+    Mods\ObservationTimeUnlocker\Scripts\config.lua
+    Mods\ObservationTimeUnlocker\Scripts\config_defaults.lua
+    Mods\ObservationTimeUnlocker\Scripts\main.lua
+    Mods\ObservationTimeUnlocker\Scripts\otu_session.lua
+
+Settings
+  Edit only ObservationTimeUnlocker\Scripts\config.lua; it survives updates.
+  target_wait = 0 removes the wait, target_wait = 3 only shortens it.
+  debug_log = true writes the reason a round was skipped to UE4SS.log.
+
+Uninstall
+  Delete the ObservationTimeUnlocker folder and remove the line from mods.txt.
+  Do not delete UE4SS files or other mods.
+
+Limits
+  Host only, Chicken mode only, private lobbies with mods allowed only.
+
+Full documentation, installer and source
+  https://github.com/Nirok85/ObservationTimeUnlocker
+
+Русский
+  Требуется установленный UE4SS 4.0.0. Скопируйте папку ObservationTimeUnlocker
+  в <Игра>\Chameleon\Binaries\Win64\ue4ss\Mods\ и добавьте строку
+  ObservationTimeUnlocker : 1 в mods.txt. Настройки — Scripts\config.lua.
+  Документация: https://github.com/Nirok85/ObservationTimeUnlocker
+
+中文
+  需要先安装 UE4SS 4.0.0。把 ObservationTimeUnlocker 文件夹复制到
+  <游戏目录>\Chameleon\Binaries\Win64\ue4ss\Mods\，并在 mods.txt 中加入
+  ObservationTimeUnlocker : 1。设置见 Scripts\config.lua。
+  文档：https://github.com/Nirok85/ObservationTimeUnlocker
