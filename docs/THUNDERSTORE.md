@@ -1,0 +1,144 @@
+# Публикация в Thunderstore
+
+Мод публикуется в сообществе **MECCHA CHAMELEON**:
+<https://thunderstore.io/c/meccha-chameleon/>.
+
+## Что уже готово в репозитории
+
+| Файл | Назначение |
+| --- | --- |
+| `packaging/thunderstore/manifest.json` | имя, версия, описание, зависимости |
+| `packaging/thunderstore/README.md` | текст страницы пакета |
+| `packaging/thunderstore/CHANGELOG.md` | вкладка Changelog |
+| `packaging/thunderstore/icon.png` | иконка 256×256 (генерируется `tools/make_icon.py`) |
+| `tools/build_thunderstore.py` | сборка и проверка архива |
+| `tools/publish_thunderstore.py` | загрузка через API |
+
+Thunderstore требует иконку ровно 256×256, манифест по формату v1 и версию в
+SemVer. Всё это проверяется сборщиком и `tools/lint_lua.py`.
+
+## Что нужно один раз
+
+1. **Аккаунт Thunderstore** — вход через Discord/Steam/OVerwolf.
+2. **Команда (team) в Thunderstore** — она же namespace пакета. На странице будет
+   `<Team>-ObservationTimeUnlocker`. Создаётся в настройках профиля; имя должно
+   совпадать с тем, что вы передаёте в `--namespace`.
+3. **Service account token** — <https://thunderstore.io/settings/tokens/>.
+   Токен показывается один раз, храните его как пароль.
+
+Токен попадает в окружение, а не в командную строку: иначе он останется в истории
+PowerShell и будет виден в списке процессов.
+
+```powershell
+$env:THUNDERSTORE_TOKEN = '<token>'
+```
+
+Если токен не хочется держать в окружении, положите его в файл вне репозитория и
+передайте путь — скрипт прочитает его один раз и не напечатает:
+
+```powershell
+python tools/publish_thunderstore.py --namespace <Team> --token-file 'C:\private\ts-token.txt' --yes
+```
+
+## Почему папка мода лежит в корне архива
+
+Загрузчик в этом сообществе — `unreal-shimloader`, который запускается с
+`--mod-dir` и ожидает каталог, **дочерние папки которого являются модами**. Поэтому
+пакет содержит ровно одну такую папку:
+
+```text
+manifest.json
+README.md
+CHANGELOG.md
+icon.png
+ObservationTimeUnlocker/
+  enabled.txt
+  Scripts/main.lua
+  Scripts/otu_session.lua
+  Scripts/config.lua
+  Scripts/config_defaults.lua
+```
+
+Так же устроен, например, пакет `Reagent-Chromium` в этом сообществе. Зависимость
+`Thunderstore-MecchaChameleon_UE4SS-1.0.0` подтягивает сам загрузчик: пользователю
+не нужно ставить UE4SS вручную.
+
+## Сборка и проверка
+
+```powershell
+python -m pip install -r tools/requirements.txt   # Pillow нужен для иконки
+python tools/make_icon.py --check                 # иконка совпадает с генератором
+python tools/build_thunderstore.py                # dist/thunderstore/ObservationTimeUnlocker-1.0.0.zip
+python tools/build_thunderstore.py --check        # архив совпадает с исходниками
+python tests/run_tests.py --only thunderstore     # сборка + раскладка + воспроизводимость
+```
+
+Архив детерминированный: одинаковые исходники дают одинаковый SHA-256.
+
+## Публикация
+
+Сначала «сухой прогон» — он ничего не отправляет, но проверяет пакет и ищет уже
+опубликованную версию:
+
+```powershell
+python tools/publish_thunderstore.py --namespace <Team>
+```
+
+Затем загрузка:
+
+```powershell
+python tools/publish_thunderstore.py --namespace <Team> --yes
+```
+
+Скрипт отправляет `multipart/form-data` на
+`https://thunderstore.io/api/experimental/submission/upload/` с полями `community`
+и `file`, авторизуясь заголовком `Authorization: Bearer <token>`. Токен не
+печатается и не попадает в аргументы.
+
+Альтернативы, если не хочется запускать скрипт:
+
+- веб-форма загрузки на странице сообщества (нужен тот же ZIP);
+- официальный CLI: `dotnet tool install -g tdn`, затем
+  `tdn upload meccha-chameleon <zip>` с токеном;
+- `POST` через `curl`, поля те же.
+
+## Проверка после публикации
+
+1. Страница пакета открывается:
+   `https://thunderstore.io/c/meccha-chameleon/p/<Team>/ObservationTimeUnlocker/`.
+2. В блоке зависимостей виден `MecchaChameleon_UE4SS`.
+3. Кнопка установки через mod manager работает; после установки в игре в
+   `UE4SS.log` появляется `[ObservationTimeUnlocker] v1.0.0 loaded`.
+4. Иконка, README и Changelog отображаются корректно.
+
+## Обновление версии
+
+Thunderstore **не позволяет перезаписать** опубликованную версию, поэтому:
+
+1. Поднимите версию в `Mod/ObservationTimeUnlocker/Scripts/main.lua`,
+   `Install-ObservationTimeUnlocker.ps1`, `CHANGELOG.md`,
+   `packaging/thunderstore/manifest.json`, `packaging/thunderstore/CHANGELOG.md`,
+   `packaging/INSTALL.txt` и в README (RU/EN/ZH).
+2. Прогоните `python tests/run_tests.py` — он проверяет совпадение версий.
+3. Соберите архив и опубликуйте новую версию тем же скриптом.
+
+Lint сверяет версию манифеста с `main.lua`, поэтому рассинхрон не пройдёт CI.
+
+## Правила сообщества
+
+- Пакет должен работать: мод без загрузчика в зависимостях сообщество считает
+  сломанным.
+- Никакого NSFW-контента и чужих файлов; файлы игры не распространяются.
+- Описание — до 250 символов, без обещаний, которых мод не выполняет.
+- Удаление версии и депрекация пакета — через страницу пакета; версия, которую
+  кто-то скачал, не восстанавливается.
+
+## Если что-то не так
+
+| Ошибка | Причина |
+| --- | --- |
+| `HTTP 400` с текстом про manifest | не совпало имя/версия/зависимость; сборщик проверяет то же самое локально |
+| `HTTP 401` / `403` | токен неверный, истёк или у команды нет прав в сообществе |
+| «version already exists» | версия уже опубликована — поднимите номер |
+| «icon must be 256x256» | иконку пересоберите через `python tools/make_icon.py` |
+| Пакет есть, но мод не грузится | проверьте зависимость на `MecchaChameleon_UE4SS` и раскладку: `ObservationTimeUnlocker/Scripts/main.lua` в корне архива |

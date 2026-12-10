@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Local gate for ObservationTimeUnlocker: lint, behaviour spec, release build.
+"""Local gate for ObservationTimeUnlocker: lint, behaviour spec, release, Thunderstore.
 
-    python tests/run_tests.py              # everything
-    python tests/run_tests.py --only spec  # one stage (lint | spec | release)
+    python tests/run_tests.py                       # everything
+    python tests/run_tests.py --only spec           # one stage
+    python tests/run_tests.py --only thunderstore   # lint | spec | release | thunderstore
 
-Requires lupa (see tools/requirements.txt) for the behaviour spec.
+Requires lupa (see tools/requirements.txt) for the behaviour spec and Pillow only
+when regenerating the icon (tools/make_icon.py).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import tempfile
 import zipfile
@@ -22,6 +25,7 @@ SCRIPTS_DIR = REPO_ROOT / "Mod" / "ObservationTimeUnlocker" / "Scripts"
 sys.path.insert(0, str(TOOLS_DIR))
 
 import build_release  # noqa: E402  (path set up above)
+import build_thunderstore  # noqa: E402
 
 
 def stage_lint() -> bool:
@@ -98,7 +102,52 @@ def stage_release() -> bool:
     return not problems
 
 
-STAGES = {"lint": stage_lint, "spec": stage_spec, "release": stage_release}
+def stage_thunderstore() -> bool:
+    print("== thunderstore package ==")
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as temporary:
+        first = build_thunderstore.build(Path(temporary) / "a")
+        second = build_thunderstore.build(Path(temporary) / "b")
+        if first.read_bytes() != second.read_bytes():
+            problems.append("the Thunderstore package is not reproducible")
+
+        expected = sorted(
+            list(build_thunderstore.ROOT_FILES)
+            + [f"ObservationTimeUnlocker/{name}" for name in build_release.SHIPPED_FILES]
+        )
+        with zipfile.ZipFile(first) as archive:
+            if sorted(archive.namelist()) != expected:
+                problems.append(f"unexpected Thunderstore layout: {sorted(archive.namelist())}")
+
+            manifest = json.loads(archive.read("manifest.json"))
+            version = build_release.read_version()
+            if manifest.get("version_number") != version:
+                problems.append(f"manifest version {manifest.get('version_number')} != {version}")
+            if manifest.get("name") != "ObservationTimeUnlocker":
+                problems.append(f"manifest name is {manifest.get('name')!r}")
+            if not any(str(d).startswith(build_thunderstore.LOADER_PREFIX)
+                       for d in manifest.get("dependencies", [])):
+                problems.append("manifest does not depend on the community UE4SS loader")
+            if len(manifest.get("description", "")) > 250:
+                problems.append("manifest description exceeds 250 characters")
+
+            width, height = build_thunderstore.png_size(archive.read("icon.png"))
+            if (width, height) != (256, 256):
+                problems.append(f"icon is {width}x{height}, expected 256x256")
+
+            if b"MecchaChameleon_UE4SS" not in archive.read("README.md"):
+                problems.append("README does not name the loader dependency")
+
+        problems.extend(build_thunderstore.check(Path(temporary) / "a"))
+        print(f"archive: {first.name} ({first.stat().st_size} bytes)")
+
+    for problem in problems:
+        print(f"FAIL {problem}")
+    return not problems
+
+
+STAGES = {"lint": stage_lint, "spec": stage_spec, "release": stage_release,
+          "thunderstore": stage_thunderstore}
 
 
 def main() -> int:

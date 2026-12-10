@@ -1,0 +1,9 @@
+{
+  "name": "ObservationTimeUnlocker",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/Nirok85/ObservationTimeUnlocker",
+  "description": "Removes the hunter wait in Chicken mode on the host of a private, mods-allowed lobby. No effect in public lobbies. Configurable: shorten instead of remove, diagnostics, restore.",
+  "dependencies": [
+    "Thunderstore-MecchaChameleon_UE4SS-1.0.0"
+  ]
+}

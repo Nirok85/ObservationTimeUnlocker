@@ -126,6 +126,12 @@ Lua-API), но проверена именно 4.0.0.
 `ObservationTimeUnlocker : 1` в `ue4ss\Mods\mods.txt`. Строку удобно поставить
 перед комментарием `; Built-in keybinds, do not move up!`.
 
+**Thunderstore (мод-менеджер).** Для сообщества
+[MECCHA CHAMELEON](https://thunderstore.io/c/meccha-chameleon/) в репозитории
+собирается отдельный пакет: манифест, иконка 256×256 и README для страницы, а
+загрузчик `MecchaChameleon_UE4SS` приходит как зависимость. Сборка и публикация —
+[docs/THUNDERSTORE.md](docs/THUNDERSTORE.md).
+
 Папка после установки:
 
 ```text

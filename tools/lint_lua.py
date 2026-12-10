@@ -29,6 +29,9 @@ FORBIDDEN_SUFFIXES = {
     ".uasset", ".umap", ".bin", ".dmp", ".exe.config",
 }
 
+# Legitimate binary assets (the Thunderstore icon); skipped by the text scanners.
+BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".zip"}
+
 # Credential shapes. The build must never ship a key, even in an example.
 SECRET_PATTERNS = (
     r"github_pat_[A-Za-z0-9_]{20,}",
@@ -106,13 +109,15 @@ def check_lua_syntax(findings: Findings) -> None:
 def check_source_text(findings: Findings) -> None:
     sources = (sorted(MOD_DIR.rglob("*"))
                + sorted((REPO_ROOT / "tests").glob("*.lua"))
-               + sorted((REPO_ROOT / "packaging").glob("*")))
+               + sorted((REPO_ROOT / "packaging").rglob("*")))
     for path in sources:
         if not path.is_file():
             continue
         relative = path.relative_to(REPO_ROOT)
         if path.suffix in FORBIDDEN_SUFFIXES:
             findings.error(f"forbidden file type in the mod tree: {relative}")
+        if path.suffix.lower() in BINARY_SUFFIXES:
+            continue
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
@@ -216,7 +221,8 @@ def check_versions(findings: Findings) -> None:
 def check_docs(findings: Findings) -> None:
     required = ["README.md", "README.en.md", "LICENSE", "CHANGELOG.md", "SECURITY.md",
                 "THIRD_PARTY.md", "docs/INSTALL.md", "docs/CONFIG.md", "docs/HOW-IT-WORKS.md",
-                "docs/LIMITATIONS.md", "docs/TESTING.md", "docs/RELEASING.md"]
+                "docs/LIMITATIONS.md", "docs/TESTING.md", "docs/RELEASING.md",
+                "docs/THUNDERSTORE.md"]
     for relative in required:
         if not (REPO_ROOT / relative).is_file():
             findings.error(f"missing document: {relative}")
@@ -312,6 +318,77 @@ def check_translations(findings: Findings) -> None:
                     )
 
 
+def check_thunderstore(findings: Findings) -> None:
+    """The Thunderstore package must stay publishable."""
+    import json
+    import struct
+
+    package_dir = REPO_ROOT / "packaging" / "thunderstore"
+    version = mod_version()
+    manifest_path = package_dir / "manifest.json"
+    if not manifest_path.is_file():
+        findings.error("packaging/thunderstore/manifest.json is missing")
+    else:
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            findings.error(f"thunderstore manifest is not valid JSON: {exc}")
+            manifest = None
+        if isinstance(manifest, dict):
+            if manifest.get("name") != "ObservationTimeUnlocker":
+                findings.error("thunderstore manifest name must be ObservationTimeUnlocker")
+            if manifest.get("version_number") != version:
+                findings.error(
+                    f"thunderstore manifest version {manifest.get('version_number')} != main.lua {version}"
+                )
+            description = manifest.get("description", "")
+            if not isinstance(description, str) or not 1 <= len(description) <= 250:
+                findings.error("thunderstore manifest description must be 1-250 characters")
+            website = manifest.get("website_url", "")
+            if website and not str(website).startswith("https://"):
+                findings.error("thunderstore manifest website_url must start with https://")
+            dependencies = manifest.get("dependencies") or []
+            if not isinstance(dependencies, list) or not dependencies:
+                findings.error("thunderstore manifest needs at least one dependency")
+            else:
+                for dependency in dependencies:
+                    if not re.fullmatch(r"[A-Za-z0-9_]+-[A-Za-z0-9_]+-\d+\.\d+\.\d+", str(dependency)):
+                        findings.error(f"thunderstore dependency {dependency!r} is not Namespace-Name-1.2.3")
+                if not any(str(d).startswith("Thunderstore-MecchaChameleon_UE4SS-") for d in dependencies):
+                    findings.error("thunderstore dependencies must include the MecchaChameleon_UE4SS loader")
+
+    icon = package_dir / "icon.png"
+    if not icon.is_file():
+        findings.error("packaging/thunderstore/icon.png is missing (Thunderstore requires 256x256)")
+    else:
+        data = icon.read_bytes()
+        if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+            findings.error("packaging/thunderstore/icon.png is not a PNG")
+        else:
+            width, height = struct.unpack(">II", data[16:24])
+            if (width, height) != (256, 256):
+                findings.error(f"icon.png is {width}x{height}; Thunderstore requires 256x256")
+
+    readme = package_dir / "README.md"
+    if not readme.is_file():
+        findings.error("packaging/thunderstore/README.md is missing")
+    else:
+        text = readme.read_text(encoding="utf-8")
+        if "MecchaChameleon_UE4SS" not in text:
+            findings.warn("thunderstore README does not name the loader dependency")
+        if "mods.txt" not in text:
+            findings.warn("thunderstore README has no manual install path (mods.txt)")
+
+    changelog = package_dir / "CHANGELOG.md"
+    if not changelog.is_file():
+        findings.error("packaging/thunderstore/CHANGELOG.md is missing")
+    elif f"## {version}" not in changelog.read_text(encoding="utf-8"):
+        findings.error(f"packaging/thunderstore/CHANGELOG.md has no '## {version}' section")
+
+    if not (REPO_ROOT / "docs" / "THUNDERSTORE.md").is_file():
+        findings.error("docs/THUNDERSTORE.md is missing")
+
+
 def main() -> int:
     findings = Findings()
     check_mod_tree(findings)
@@ -322,6 +399,7 @@ def main() -> int:
     check_docs(findings)
     check_markdown_links(findings)
     check_translations(findings)
+    check_thunderstore(findings)
     return findings.report()
 
 

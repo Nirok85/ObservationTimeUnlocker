@@ -122,6 +122,11 @@ troubleshooting: [docs/INSTALL.en.md](docs/INSTALL.en.md).
 Manual install: copy `ObservationTimeUnlocker/` into `ue4ss\Mods\` and add
 `ObservationTimeUnlocker : 1` to `ue4ss\Mods\mods.txt`.
 
+**Thunderstore (mod manager).** A separate package is built in this repository for
+the [MECCHA CHAMELEON community](https://thunderstore.io/c/meccha-chameleon/):
+manifest, 256×256 icon and page README, with the `MecchaChameleon_UE4SS` loader
+pulled in as a dependency. Build and publishing: [docs/THUNDERSTORE.md](docs/THUNDERSTORE.md).
+
 ```text
 <Game>\Chameleon\Binaries\Win64\ue4ss\Mods\
 └── ObservationTimeUnlocker\

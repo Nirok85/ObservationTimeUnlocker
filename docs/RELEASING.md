@@ -108,7 +108,23 @@ Get-FileHash .\verify\ObservationTimeUnlocker-v1.0.0.zip -Algorithm SHA256
 `ObservationTimeUnlocker/` со структурой из [INSTALL.md](INSTALL.md). Затем
 откройте страницу релиза в браузере и проверьте разметку заметок.
 
-## 8. Если что-то пошло не так
+## 8. Опубликовать в Thunderstore
+
+Отдельный архив для мод-менеджера собирается из `packaging/thunderstore/`:
+
+```powershell
+python tools/make_icon.py --check
+python tools/build_thunderstore.py
+python tools/publish_thunderstore.py --namespace <Team>          # сухой прогон
+$env:THUNDERSTORE_TOKEN = '<token>'
+python tools/publish_thunderstore.py --namespace <Team> --yes    # загрузка
+```
+
+Версия в `packaging/thunderstore/manifest.json` должна совпадать с `main.lua`, а
+опубликованную версию перезаписать нельзя — поднимайте номер. Подробности и
+разбор ошибок: [THUNDERSTORE.md](THUNDERSTORE.md).
+
+## 9. Если что-то пошло не так
 
 - Плохой архив или опечатка в релизе — исправьте, соберите заново и **перезапишите**
   ассеты того же тега (`gh release upload v1.0.0 ... --clobber`). Тег двигать
@@ -125,4 +141,6 @@ Get-FileHash .\verify\ObservationTimeUnlocker-v1.0.0.zip -Algorithm SHA256
 - [ ] `python tools\build_release.py --check` проходит;
 - [ ] коммит и тег запушены;
 - [ ] релиз создан с одним ассетом (архив с модом и `INSTALL.txt`);
-- [ ] скачанный архив сверен по SHA-256 и распакован.
+- [ ] скачанный архив сверен по SHA-256 и распакован;
+- [ ] версия в `packaging/thunderstore/manifest.json` совпадает, пакет собран и
+      опубликован (`python tests\run_tests.py --only thunderstore`).
