@@ -1,0 +1,8 @@
+# Test dependencies for ObservationTimeUnlocker.
+#
+# lupa embeds a real Lua VM, so tests/spec.lua executes the shipped mod code
+# against tests/mock_ue4ss.lua without a separate Lua installation.
+#
+#   python -m pip install -r tools/requirements.txt
+#
+lupa>=2.0

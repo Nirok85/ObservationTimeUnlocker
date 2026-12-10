@@ -1,0 +1,62 @@
+# Changelog
+
+Все заметные изменения проекта. Формат основан на
+[Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — по
+[SemVer](https://semver.org/lang/ru/).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-10
+
+Первая версия как самостоятельного мода.
+
+Мод вынесен из сопутствующего набора `SizeScoreMod` (там он лежал как
+`Mods/ObservationTimeUnlocker` версии 1.1.x) в отдельный репозиторий, чтобы его
+можно было ставить без второго мода.
+
+### Added
+
+- Самостоятельный `Scripts/otu_session.lua`: проверка приватности сессии,
+  `SearchTag_37`, authority и установка хуков больше не требуют чужой
+  библиотеки `MecchaSession` из `SizeScoreMod`. Мод работает как один, так и
+  вместе с ним.
+- `Scripts/config_defaults.lua` и `Scripts/config.lua`: настройки без правки
+  кода. `config.lua` не перезаписывается при обновлении.
+- Параметры `enabled`, `target_wait`, `require_private_session`,
+  `allow_unverified_session`, `restore_on_exit`, `debug_log`.
+- Восстановление исходного `ChickenHunterWait` при выходе из режима Chicken или
+  потере статуса приватной сессии, только если в поле всё ещё записан `0` мода.
+- Опция `allow_unverified_session` для одиночной игры и LAN, где сессию нельзя
+  проверить.
+- `Install-ObservationTimeUnlocker.ps1`: установка и удаление с резервной копией
+  `mods.txt` и сохранением пользовательского `config.lua`.
+- `tools/build_release.py`: воспроизводимый ZIP (фиксированные даты, сортировка,
+  нормализованные права) и `SHA256SUMS.txt`.
+- `tests/`: мок UE4SS на Lua и 84 автоматические проверки поведения, включая
+  отказные сценарии; прогоняются через `lupa` из `tests/run_tests.py`.
+- `tools/lint_lua.py`: предполётная проверка на игровые файлы, утечки ключей,
+  следы декомпилятора, абсолютные пути и рассинхрон версий.
+- Документация: установка, настройка, внутреннее устройство, ограничения,
+  тестирование, выпуск релиза; README на русском и английском.
+- CI GitHub Actions: lint, тесты поведения, проверка сборки архива.
+
+### Changed
+
+- В отличие от прототипа `legacy/v0.1-prototype`, мод не пишет таймер «вслепую»
+  по таймеру 3/6/10 с и не трогает публичные лобби: он реагирует на игровые
+  события и работает только у хоста приватной сессии с разрешёнными модами.
+- Ошибка записи свойства больше не прерывает игровой хук: чтение и запись идут
+  через `pcall`, а отказ движка попадает в лог одной строкой.
+- Некорректные значения `target_wait` (отрицательные, нечисловые, NaN)
+  откатываются к `0` с предупреждением в лог.
+
+### Notes
+
+- Классы и свойства Blueprint (`BP_GameMode_cLeon_C.ChickenHunterWait`,
+  `GameTimerClear`, `BP_GameState_cLeon_C:CheckLobbySupportsMods`,
+  `IsPrivate`/`SessionTag`) сверены с приготовленной сборкой игры
+  (Steam build `26941972`) при разработке `SizeScoreMod`.
+- Готовые архивы: <https://github.com/Nirok85/ObservationTimeUnlocker/releases>.
+
+[Unreleased]: https://github.com/Nirok85/ObservationTimeUnlocker/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Nirok85/ObservationTimeUnlocker/releases/tag/v1.0.0

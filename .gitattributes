@@ -1,0 +1,13 @@
+* text=auto eol=lf
+
+# Windows users run this directly; CRLF keeps it readable in older editors.
+*.ps1 text eol=crlf
+
+# UE4SS only checks that this marker file exists, but keep its bytes exact.
+enabled.txt -text
+
+# The archived v0.1 prototype is kept byte-for-byte as it was written, CRLF included.
+legacy/** -text
+
+*.zip binary
+*.dll binary

@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Local gate for ObservationTimeUnlocker: lint, behaviour spec, release build.
+
+    python tests/run_tests.py              # everything
+    python tests/run_tests.py --only spec  # one stage (lint | spec | release)
+
+Requires lupa (see tools/requirements.txt) for the behaviour spec.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TOOLS_DIR = REPO_ROOT / "tools"
+SCRIPTS_DIR = REPO_ROOT / "Mod" / "ObservationTimeUnlocker" / "Scripts"
+
+sys.path.insert(0, str(TOOLS_DIR))
+
+import build_release  # noqa: E402  (path set up above)
+
+
+def stage_lint() -> bool:
+    import subprocess
+
+    print("== lint ==")
+    result = subprocess.run([sys.executable, str(TOOLS_DIR / "lint_lua.py")], cwd=REPO_ROOT)
+    return result.returncode == 0
+
+
+def stage_spec() -> bool:
+    print("== behaviour spec ==")
+    from lupa import LuaRuntime
+
+    lua = LuaRuntime(unpack_returned_tuples=True)
+    lua.execute((REPO_ROOT / "tests" / "mock_ue4ss.lua").read_text(encoding="utf-8"))
+    lua.globals().OTU_MAIN = str(SCRIPTS_DIR / "main.lua")
+    lua.execute((REPO_ROOT / "tests" / "spec.lua").read_text(encoding="utf-8"))
+
+    passed = int(lua.globals().HARNESS_PASSED or 0)
+    failed = int(lua.globals().HARNESS_FAILED or 0)
+    print(f"\n{passed} passed, {failed} failed")
+    return failed == 0 and passed > 0
+
+
+def stage_release() -> bool:
+    print("== release archive ==")
+    problems: list[str] = []
+    with tempfile.TemporaryDirectory() as temporary:
+        first = build_release.build(Path(temporary) / "a")
+        second = build_release.build(Path(temporary) / "b")
+
+        if first.read_bytes() != second.read_bytes():
+            problems.append("the archive is not reproducible: two builds differ")
+
+        with zipfile.ZipFile(first) as archive:
+            expected = sorted(f"ObservationTimeUnlocker/{name}" for name in build_release.SHIPPED_FILES)
+            if sorted(archive.namelist()) != expected:
+                problems.append(f"unexpected archive layout: {sorted(archive.namelist())}")
+
+            for name in build_release.SHIPPED_FILES:
+                entry = f"ObservationTimeUnlocker/{name}"
+                if entry not in archive.namelist():
+                    continue
+                shipped = archive.read(entry)
+                source = (REPO_ROOT / "Mod" / "ObservationTimeUnlocker" / name).read_bytes()
+                if shipped != source:
+                    problems.append(f"archived {name} differs from the source file")
+
+            if archive.read("ObservationTimeUnlocker/enabled.txt").strip():
+                problems.append("enabled.txt in the archive is not empty")
+
+        problems.extend(build_release.check(Path(temporary) / "a"))
+
+        sums = Path(temporary) / "a" / "SHA256SUMS.txt"
+        if not sums.is_file() or len(sums.read_text(encoding="utf-8").splitlines()) != (
+            len(build_release.SHIPPED_FILES) + 1
+        ):
+            problems.append("SHA256SUMS.txt is missing entries")
+        else:
+            print(sums.read_text(encoding="utf-8").strip().splitlines()[0])
+
+        print(f"archive: {first.name} ({first.stat().st_size} bytes)")
+
+    for problem in problems:
+        print(f"FAIL {problem}")
+    return not problems
+
+
+STAGES = {"lint": stage_lint, "spec": stage_spec, "release": stage_release}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only", choices=sorted(STAGES), help="run a single stage")
+    args = parser.parse_args()
+
+    selected = [args.only] if args.only else list(STAGES)
+    results = {}
+    for name in selected:
+        results[name] = STAGES[name]()
+        print()
+        if not results[name]:
+            break
+
+    summary = ", ".join(f"{name}={'ok' if ok else 'FAIL'}" for name, ok in results.items())
+    print(summary)
+    return 0 if all(results.values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
