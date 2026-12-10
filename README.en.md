@@ -270,7 +270,7 @@ Honest scope of what has been checked:
   that imitates a game folder.
 - **Not verified.** This exact build has not been played in a live round by this
   repository's author. There is a five-step manual checklist in
-  [docs/TESTING.md](docs/TESTING.md#manual-in-game-check); attach your `UE4SS.log`
+  [docs/TESTING.md](docs/TESTING.md#ручная-проверка-в-игре); attach your `UE4SS.log`
   to an issue if anything misbehaves.
 
 ---

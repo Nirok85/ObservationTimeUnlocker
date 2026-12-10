@@ -217,6 +217,37 @@ def check_docs(findings: Findings) -> None:
             findings.error("LICENSE is not the expected MIT text")
 
 
+def _github_slug(heading: str) -> str:
+    """Approximate GitHub's heading anchors (Cyrillic kept, punctuation dropped)."""
+    text = heading.strip().lower()
+    text = re.sub(r"[^\w\s\-а-яё]", "", text)
+    return text.replace(" ", "-")
+
+
+def check_markdown_links(findings: Findings) -> None:
+    documents = [path for path in REPO_ROOT.rglob("*.md")
+                 if ".git" not in path.parts and "dist" not in path.parts]
+    anchors = {
+        path.resolve(): {_github_slug(match.group(1))
+                         for match in re.finditer(r"^#{1,6}\s+(.+)$", path.read_text(encoding="utf-8"),
+                                                  re.MULTILINE)}
+        for path in documents
+    }
+    for path in documents:
+        text = path.read_text(encoding="utf-8")
+        for match in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", text):
+            target = match.group(1).strip()
+            if target.startswith(("http://", "https://", "mailto:")):
+                continue
+            relative, _, anchor = target.partition("#")
+            destination = (path.parent / relative).resolve() if relative else path.resolve()
+            if not destination.exists():
+                findings.error(f"broken link in {path.relative_to(REPO_ROOT)}: {target} (no such file)")
+                continue
+            if anchor and destination in anchors and anchor not in anchors[destination]:
+                findings.error(f"broken anchor in {path.relative_to(REPO_ROOT)}: {target}")
+
+
 def main() -> int:
     findings = Findings()
     check_mod_tree(findings)
@@ -225,6 +256,7 @@ def main() -> int:
     check_log_prefix(findings)
     check_versions(findings)
     check_docs(findings)
+    check_markdown_links(findings)
     return findings.report()
 
 
