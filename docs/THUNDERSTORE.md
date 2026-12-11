@@ -40,7 +40,35 @@ SemVer. Всё это проверяется сборщиком и `tools/lint_l
 PowerShell и будет виден в списке процессов.
 
 ```powershell
-$env:THUNDERSTORE_TOKEN = '<token>'
+[Environment]::SetEnvironmentVariable('THUNDERSTORE_TOKEN', '<token>', 'User')
+```
+
+**Важно: `$env:THUNDERSTORE_TOKEN` может быть пустым, и это нормально.** Переменные
+окружения наследуются от родительского процесса, а не перечитываются из реестра. Если
+харнесс/терминал запущен процессом, который стартовал до записи переменной, все дочерние
+процессы видят пустой `$env:THUNDERSTORE_TOKEN`, хотя сама переменная настроена. Замер на
+этой машине:
+
+| Контекст | `$env:` | реестр `User` | работает |
+| --- | --- | --- | --- |
+| Агент в долгоживущем харнессе | пусто | 40 символов | да, через реестр |
+| Свежий блок окружения (задача планировщика; то же после перезагрузки) | 40 символов | 40 символов | да |
+
+Поэтому токен надо брать через общий резолвер, а не читать `$env:` напрямую.
+
+### Общие резолвер и публикатор (любой чат, любой проект)
+
+| Путь | Назначение |
+| --- | --- |
+| `%USERPROFILE%\.thunderstore\Get-ThunderstoreToken.ps1` | порядок: `-Token` → процесс → реестр `User` → реестр `Machine` → `-TokenFile` |
+| `%USERPROFILE%\.thunderstore\Publish-ThunderstorePackage.ps1` | универсальная проверка пакета и публикация в любое сообщество |
+| `%USERPROFILE%\.local\bin\ts-publish.cmd` | shim в PATH: `ts-publish -Package <zip> -Namespace <team>` |
+| `%USERPROFILE%\.local\bin\ts-token.cmd` | показывает, откуда взят токен (сам токен не печатает) |
+| `%USERPROFILE%\.thunderstore\README.md` | полное описание: порядок поиска, особенности API, ротация, безопасность |
+
+```powershell
+. "$env:USERPROFILE\.thunderstore\Get-ThunderstoreToken.ps1"
+if (-not $ThunderstoreToken) { throw 'токен Thunderstore не настроен' }
 ```
 
 Если токен не хочется держать в окружении, положите его в файл вне репозитория и
