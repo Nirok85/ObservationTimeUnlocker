@@ -7,9 +7,9 @@ requires plus the mod itself:
     manifest.json                required by Thunderstore
     README.md                    required by Thunderstore (rendered as the page)
     icon.png                     256x256 PNG, required by Thunderstore
-    ObservationTimeUnlocker/     the mod (same files the GitHub release ships)
-        enabled.txt
-        Scripts/config.lua
+    mod/                         same files the GitHub release ships, laid out so the
+        enabled.txt              community install rules place them under
+        Scripts/config.lua       ue4ss/Mods/<namespace>-ObservationTimeUnlocker/
         Scripts/config_defaults.lua
         Scripts/main.lua
         Scripts/otu_session.lua
@@ -17,10 +17,12 @@ requires plus the mod itself:
 No changelog, no local docs, no checksums: the player does not need them inside the
 package, and the platform gets the page copy from README.md.
 
-The mod folder sits at the archive root because unreal-shimloader is launched with
-``--mod-dir`` pointing at a directory whose children are mod directories, so every
-package must contribute exactly one such child. This matches the community's
-resource packages (for example Reagent-Chromium).
+The mod files sit under a single top-level ``mod/`` directory because Thunderstore's
+MECCHA CHAMELEON install rules register ``mod/`` as the route that is copied to
+``shimloader/mod/<namespace>-<package>`` - one child of the directory unreal-shimloader
+receives via ``--mod-dir``. A package that puts the mod folder itself at the archive
+root (``ObservationTimeUnlocker/``) is flattened by that rule: it loses ``Scripts/``
+and the loader never finds main.lua. Reagent-Chromium uses the same ``mod/`` layout.
 
 Output: dist/thunderstore/ObservationTimeUnlocker-<version>.zip
 
@@ -45,7 +47,7 @@ import build_release  # noqa: E402  (shared mod file list, deterministic writer)
 
 PACKAGING_DIR = REPO_ROOT / "packaging" / "thunderstore"
 DIST_DIR = REPO_ROOT / "dist" / "thunderstore"
-MOD_PREFIX = build_release.ARCHIVE_ROOT
+MOD_PREFIX = "mod"
 
 # Exactly what Thunderstore requires, plus the instruction-free mod folder.
 # Anything else is dead weight for the player, so it is never packaged.

@@ -123,10 +123,11 @@
 `ue4ss\Mods\mods.txt` 中加入 `ObservationTimeUnlocker : 1`。建议放在
 `; Built-in keybinds, do not move up!` 这行注释之前。
 
-**Thunderstore（模组管理器）。** 本仓库为
-[MECCHA CHAMELEON 社区](https://thunderstore.io/c/meccha-chameleon/) 单独构建了一个包：
-manifest、256×256 图标和页面 README，加载器 `MecchaChameleon_UE4SS` 作为依赖自动安装。
-构建与发布见 [docs/THUNDERSTORE.md](docs/THUNDERSTORE.md)。
+**Thunderstore（模组管理器）。** 模组已发布到
+[MECCHA CHAMELEON 社区](https://thunderstore.io/c/meccha-chameleon/)：
+[`goodteam/ObservationTimeUnlocker`](https://thunderstore.io/c/meccha-chameleon/p/goodteam/ObservationTimeUnlocker/)。
+通过 Thunderstore Mod Manager / r2modman 安装，加载器 `MecchaChameleon_UE4SS`
+作为依赖自动安装。构建与发布见 [docs/THUNDERSTORE.md](docs/THUNDERSTORE.md)。
 
 安装后的目录结构：
 

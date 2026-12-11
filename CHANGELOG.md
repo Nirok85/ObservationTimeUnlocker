@@ -14,7 +14,9 @@
   `Thunderstore-MecchaChameleon_UE4SS-1.0.0`. Сборка —
   `tools/build_thunderstore.py`, публикация — `tools/publish_thunderstore.py`
   (токен из окружения), иконка генерируется `tools/make_icon.py`. Инструкция —
-  `docs/THUNDERSTORE.md`.
+  `docs/THUNDERSTORE.md`. Пакет опубликован:
+  [`goodteam/ObservationTimeUnlocker` 1.0.0](https://thunderstore.io/c/meccha-chameleon/p/goodteam/ObservationTimeUnlocker/)
+  (страница и скачивание работают, в общем списке сообщества — после модерации).
 - Документация для игрока на трёх языках: к русской и английской версиям добавлены
   `README.zh-CN.md`, `docs/INSTALL.zh-CN.md`, `docs/CONFIG.zh-CN.md`,
   `docs/LIMITATIONS.zh-CN.md`, а также английские `docs/INSTALL.en.md`,
@@ -30,6 +32,16 @@
   `INSTALL.txt` с шагами установки. Установщик и `SHA256SUMS.txt` больше не
   прикладываются к релизу — они остаются в репозитории, а хеш архива пишется в
   заметках к релизу.
+- Раскладка Thunderstore-пакета исправлена: мод лежит в `mod/`, а не папкой
+  `ObservationTimeUnlocker/` в корне архива. Правила установки сообщества копируют
+  именно `mod/` в `shimloader/mod/<namespace>-ObservationTimeUnlocker/`; раскладка
+  с папкой в корне «сплющивала» файлы и теряла `Scripts/`, из-за чего загрузчик не
+  находил `main.lua`.
+- `tools/publish_thunderstore.py` переведён на один `multipart/form-data` запрос к
+  `submission/upload/` с полем `metadata` (author, communities,
+  community_categories, has_nsfw_content). Прежний usermedia-флоу выдаёт
+  presigned-ссылки DigitalOcean Spaces, а Spaces недоступен из некоторых сетей
+  (сброс соединения/таймаут), и публикация через него невозможна.
 
 ## [1.0.0] - 2026-12-10
 

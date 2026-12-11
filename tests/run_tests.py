@@ -113,7 +113,7 @@ def stage_thunderstore() -> bool:
 
         expected = sorted(
             list(build_thunderstore.ROOT_FILES)
-            + [f"ObservationTimeUnlocker/{name}" for name in build_release.SHIPPED_FILES]
+            + [f"mod/{name}" for name in build_release.SHIPPED_FILES]
         )
         with zipfile.ZipFile(first) as archive:
             if sorted(archive.namelist()) != expected:

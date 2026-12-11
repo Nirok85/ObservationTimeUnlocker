@@ -3,6 +3,12 @@
 Мод публикуется в сообществе **MECCHA CHAMELEON**:
 <https://thunderstore.io/c/meccha-chameleon/>.
 
+## Статус
+
+Пакет **[`goodteam/ObservationTimeUnlocker` 1.0.0](https://thunderstore.io/c/meccha-chameleon/p/goodteam/ObservationTimeUnlocker/)**
+опубликован. Страница и скачивание уже работают; в общем списке сообщества пакет
+появится после проверки модератором (`review_status: unreviewed`).
+
 ## Что уже готово в репозитории
 
 | Файл | Назначение |
@@ -44,17 +50,19 @@ $env:THUNDERSTORE_TOKEN = '<token>'
 python tools/publish_thunderstore.py --namespace <Team> --token-file 'C:\private\ts-token.txt' --yes
 ```
 
-## Почему папка мода лежит в корне архива
+## Почему мод лежит в папке `mod/`
 
-Загрузчик в этом сообществе — `unreal-shimloader`, который запускается с
-`--mod-dir` и ожидает каталог, **дочерние папки которого являются модами**. Поэтому
-пакет содержит ровно одну такую папку:
+Правила установки Thunderstore для этого сообщества описывают маршрут
+`shimloader/mod`: каталог `mod/` из архива копируется в
+`shimloader/mod/<namespace>-ObservationTimeUnlocker/` — это и есть одна дочерняя
+папка каталога, который `unreal-shimloader` получает через `--mod-dir`. Поэтому
+архив содержит ровно одну такую папку:
 
 ```text
 manifest.json
 README.md
 icon.png
-ObservationTimeUnlocker/
+mod/
   enabled.txt
   Scripts/main.lua
   Scripts/otu_session.lua
@@ -62,6 +70,8 @@ ObservationTimeUnlocker/
   Scripts/config_defaults.lua
 ```
 
+Если положить папку мода в корень архива (`ObservationTimeUnlocker/...`), правило
+установки «сплющит» файлы: `Scripts/` пропадёт, и загрузчик не найдёт `main.lua`.
 Так же устроен, например, пакет `Reagent-Chromium` в этом сообществе. Зависимость
 `Thunderstore-MecchaChameleon_UE4SS-1.0.0` подтягивает сам загрузчик: пользователю
 не нужно ставить UE4SS вручную.
@@ -93,17 +103,23 @@ python tools/publish_thunderstore.py --namespace <Team>
 python tools/publish_thunderstore.py --namespace <Team> --yes
 ```
 
-Скрипт отправляет `multipart/form-data` на
-`https://thunderstore.io/api/experimental/submission/upload/` с полями `community`
-и `file`, авторизуясь заголовком `Authorization: Bearer <token>`. Токен не
+Скрипт отправляет один `multipart/form-data` запрос на
+`https://thunderstore.io/api/experimental/submission/upload/` с полями `metadata`
+(JSON: `author_name`, `communities`, `community_categories`, `has_nsfw_content`) и
+`file` (сам ZIP), авторизуясь заголовком `Authorization: Bearer <token>`. Токен не
 печатается и не попадает в аргументы.
+
+Почему не «usermedia»-флоу из нескольких шагов: он выдаёт presigned-ссылки на
+DigitalOcean Spaces, а Spaces недоступен из некоторых сетей (соединение
+сбрасывается/истекает по таймауту) — публикация тогда невозможна. One-shot
+эндпоинт загружает файл через сам thunderstore.io и работает всегда.
 
 Альтернативы, если не хочется запускать скрипт:
 
 - веб-форма загрузки на странице сообщества (нужен тот же ZIP);
-- официальный CLI: `dotnet tool install -g tdn`, затем
-  `tdn upload meccha-chameleon <zip>` с токеном;
-- `POST` через `curl`, поля те же.
+- официальный CLI: `dotnet tool install -g tcli`, затем
+  `tcli publish --file dist/thunderstore/ObservationTimeUnlocker-1.0.0.zip`
+  из каталога с `thunderstore.toml` (если он есть в проекте).
 
 ## Проверка после публикации
 
@@ -144,4 +160,4 @@ Lint сверяет версию манифеста с `main.lua`, поэтом�
 | `HTTP 401` / `403` | токен неверный, истёк или у команды нет прав в сообществе |
 | «version already exists» | версия уже опубликована — поднимите номер |
 | «icon must be 256x256» | иконку пересоберите через `python tools/make_icon.py` |
-| Пакет есть, но мод не грузится | проверьте зависимость на `MecchaChameleon_UE4SS` и раскладку: `ObservationTimeUnlocker/Scripts/main.lua` в корне архива |
+| Пакет есть, но мод не грузится | проверьте зависимость на `MecchaChameleon_UE4SS` и раскладку: в корне архива должна быть папка `mod/` с `Scripts/main.lua` |

@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 """Publish the ObservationTimeUnlocker package to Thunderstore.
 
-Thunderstore uploads are authenticated with a service-account token. The token is
-read from an environment variable (never from an argument, so it stays out of
-shell history and process listings):
+The package is sent in one ``multipart/form-data`` request to
+``/api/experimental/submission/upload/``: a ``metadata`` field (JSON) and the
+``file`` field (the package zip). That one-shot endpoint is used deliberately:
+the alternative multi-step usermedia flow hands out presigned DigitalOcean Spaces
+URLs, and Spaces is unreachable from some networks (the connection is reset or
+times out), which makes publishing impossible there. The one-shot endpoint uploads
+through thunderstore.io itself.
+
+The token is read from an environment variable (never from an argument, so it stays
+out of shell history and process listings):
 
     $env:THUNDERSTORE_TOKEN = '<your token>'
     python tools/publish_thunderstore.py --namespace <TeamName> --yes
@@ -35,10 +42,12 @@ import build_thunderstore  # noqa: E402
 UPLOAD_URL = "https://thunderstore.io/api/experimental/submission/upload/"
 COMMUNITY_DEFAULT = "meccha-chameleon"
 PACKAGE_NAME = "ObservationTimeUnlocker"
-USER_AGENT = "ObservationTimeUnlocker-publisher/1.0 (+https://github.com/Nirok85/ObservationTimeUnlocker)"
+USER_AGENT = ("ObservationTimeUnlocker-publisher/1.1 "
+              "(+https://github.com/Nirok85/ObservationTimeUnlocker)")
 
 
-def request(url: str, *, data: bytes | None = None, headers: dict | None = None, method: str = "GET"):
+def request(url: str, *, data: bytes | None = None, headers: dict | None = None,
+            method: str = "GET"):
     req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
     return urllib.request.urlopen(req, timeout=300)
 
@@ -59,22 +68,51 @@ def existing_versions(community: str, namespace: str) -> list[str]:
     return []
 
 
-def build_multipart(fields: dict[str, str], files: dict[str, tuple[str, bytes, str]]) -> tuple[bytes, str]:
+def build_multipart(metadata: dict, package: Path) -> tuple[bytes, str]:
     boundary = f"----ObservationTimeUnlocker{uuid.uuid4().hex}"
-    chunks: list[bytes] = []
-    for name, value in fields.items():
-        chunks.append(
-            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
-        )
-    for name, (filename, payload, content_type) in files.items():
-        chunks.append(
-            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
-            f"Content-Type: {content_type}\r\n\r\n".encode()
-        )
-        chunks.append(payload)
-        chunks.append(b"\r\n")
-    chunks.append(f"--{boundary}--\r\n".encode())
+    chunks: list[bytes] = [
+        (f'--{boundary}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n'
+         f"{json.dumps(metadata)}\r\n").encode("utf-8"),
+        (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; '
+         f'filename="{package.name}"\r\nContent-Type: application/zip\r\n\r\n').encode("utf-8"),
+        package.read_bytes(),
+        b"\r\n",
+        f"--{boundary}--\r\n".encode("utf-8"),
+    ]
     return b"".join(chunks), boundary
+
+
+def upload(package: Path, namespace: str, community: str, token: str) -> dict:
+    metadata = {
+        "author_name": namespace,
+        "categories": [],
+        "communities": [community],
+        "has_nsfw_content": False,
+        "community_categories": {community: ["mods"]},
+    }
+    body, boundary = build_multipart(metadata, package)
+    req = urllib.request.Request(
+        UPLOAD_URL,
+        data=body,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "User-Agent": USER_AGENT,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=300) as response:
+            text = response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")
+        raise RuntimeError(f"upload rejected: HTTP {exc.code}\n{detail[:1500]}")
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"upload failed: {exc.reason}")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"upload returned a non-JSON response: {text[:1200]}")
 
 
 def main(argv: list[str]) -> int:
@@ -149,38 +187,17 @@ def main(argv: list[str]) -> int:
               "Create one at https://thunderstore.io/settings/tokens/")
         return 1
 
-    body, boundary = build_multipart(
-        fields={"community": args.community},
-        files={"file": (package.name, payload, "application/zip")},
-    )
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": f"multipart/form-data; boundary={boundary}",
-        "User-Agent": USER_AGENT,
-    }
-
     try:
-        with request(UPLOAD_URL, data=body, headers=headers, method="POST") as response:
-            status = response.status
-            text = response.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")
-        print(f"FAIL upload rejected: HTTP {exc.code}")
-        print(detail[:1500])
-        return 1
-    except urllib.error.URLError as exc:
-        print(f"FAIL upload failed: {exc.reason}")
+        result = upload(package, args.namespace, args.community, token)
+    except RuntimeError as exc:
+        print(f"FAIL {exc}")
         return 1
 
-    print(f"HTTP {status}")
-    try:
-        result = json.loads(text)
-        print(json.dumps(result, indent=1)[:1200])
-        package_version = result.get("package_version", {})
-        if package_version.get("full_name"):
-            print(f"\nPublished: https://thunderstore.io/c/{args.community}/p/{args.namespace}/{PACKAGE_NAME}/")
-    except json.JSONDecodeError:
-        print(text[:1200])
+    print(f"HTTP      : ok")
+    print(json.dumps(result, indent=1)[:1500])
+    if result.get("full_name"):
+        print(f"\nPublished: https://thunderstore.io/c/{args.community}/"
+              f"p/{args.namespace}/{PACKAGE_NAME}/")
     return 0
 
 
