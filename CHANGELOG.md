@@ -8,11 +8,13 @@
 
 ### Added
 
-- Пакет для **Thunderstore** (сообщество `meccha-chameleon`): манифест, иконка
-  256×256, README и CHANGELOG страницы, зависимость
-  `Thunderstore-MecchaChameleon_UE4SS-1.0.0`. Сборка — `tools/build_thunderstore.py`,
-  публикация — `tools/publish_thunderstore.py` (токен из окружения), иконка
-  генерируется `tools/make_icon.py`. Инструкция — `docs/THUNDERSTORE.md`.
+- Пакет для **Thunderstore** (сообщество `meccha-chameleon`): в архиве только
+  необходимое — `manifest.json`, `icon.png` 256×256, `README.md` страницы и папка
+  мода; changelog и локальные документы не кладутся. Зависимость
+  `Thunderstore-MecchaChameleon_UE4SS-1.0.0`. Сборка —
+  `tools/build_thunderstore.py`, публикация — `tools/publish_thunderstore.py`
+  (токен из окружения), иконка генерируется `tools/make_icon.py`. Инструкция —
+  `docs/THUNDERSTORE.md`.
 - Документация для игрока на трёх языках: к русской и английской версиям добавлены
   `README.zh-CN.md`, `docs/INSTALL.zh-CN.md`, `docs/CONFIG.zh-CN.md`,
   `docs/LIMITATIONS.zh-CN.md`, а также английские `docs/INSTALL.en.md`,

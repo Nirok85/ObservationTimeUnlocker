@@ -9,10 +9,14 @@
 | --- | --- |
 | `packaging/thunderstore/manifest.json` | имя, версия, описание, зависимости |
 | `packaging/thunderstore/README.md` | текст страницы пакета |
-| `packaging/thunderstore/CHANGELOG.md` | вкладка Changelog |
 | `packaging/thunderstore/icon.png` | иконка 256×256 (генерируется `tools/make_icon.py`) |
 | `tools/build_thunderstore.py` | сборка и проверка архива |
 | `tools/publish_thunderstore.py` | загрузка через API |
+
+В архив попадает только необходимое: три файла, которые требует Thunderstore, и
+папка мода. Ни changelog, ни локальной документации, ни контрольных сумм внутри
+нет — игроку они не нужны, а вкладка Changelog на странице просто останется пустой.
+Сборщик и lint падают, если в `packaging/thunderstore/` появится лишний файл.
 
 Thunderstore требует иконку ровно 256×256, манифест по формату v1 и версию в
 SemVer. Всё это проверяется сборщиком и `tools/lint_lua.py`.
@@ -49,7 +53,6 @@ python tools/publish_thunderstore.py --namespace <Team> --token-file 'C:\private
 ```text
 manifest.json
 README.md
-CHANGELOG.md
 icon.png
 ObservationTimeUnlocker/
   enabled.txt
@@ -117,8 +120,8 @@ Thunderstore **не позволяет перезаписать** опублик
 
 1. Поднимите версию в `Mod/ObservationTimeUnlocker/Scripts/main.lua`,
    `Install-ObservationTimeUnlocker.ps1`, `CHANGELOG.md`,
-   `packaging/thunderstore/manifest.json`, `packaging/thunderstore/CHANGELOG.md`,
-   `packaging/INSTALL.txt` и в README (RU/EN/ZH).
+   `packaging/thunderstore/manifest.json`, `packaging/INSTALL.txt` и в README
+   (RU/EN/ZH).
 2. Прогоните `python tests/run_tests.py` — он проверяет совпадение версий.
 3. Соберите архив и опубликуйте новую версию тем же скриптом.
 

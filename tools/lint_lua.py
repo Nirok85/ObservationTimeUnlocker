@@ -379,11 +379,14 @@ def check_thunderstore(findings: Findings) -> None:
         if "mods.txt" not in text:
             findings.warn("thunderstore README has no manual install path (mods.txt)")
 
-    changelog = package_dir / "CHANGELOG.md"
-    if not changelog.is_file():
-        findings.error("packaging/thunderstore/CHANGELOG.md is missing")
-    elif f"## {version}" not in changelog.read_text(encoding="utf-8"):
-        findings.error(f"packaging/thunderstore/CHANGELOG.md has no '## {version}' section")
+    allowed = {"manifest.json", "README.md", "icon.png"}
+    present = {path.name for path in package_dir.iterdir() if path.is_file()}
+    for extra in sorted(present - allowed):
+        findings.error(
+            f"packaging/thunderstore/{extra} is not shipped; the package must stay minimal"
+        )
+    for missing in sorted(allowed - present):
+        findings.error(f"packaging/thunderstore/{missing} is missing")
 
     if not (REPO_ROOT / "docs" / "THUNDERSTORE.md").is_file():
         findings.error("docs/THUNDERSTORE.md is missing")

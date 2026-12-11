@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """Build the Thunderstore package for ObservationTimeUnlocker.
 
-Layout (Thunderstore v1 manifest format):
+Layout (Thunderstore v1 manifest format), containing only what the platform
+requires plus the mod itself:
 
-    manifest.json
-    README.md
-    CHANGELOG.md
+    manifest.json                required by Thunderstore
+    README.md                    required by Thunderstore (rendered as the page)
     icon.png                     256x256 PNG, required by Thunderstore
-    ObservationTimeUnlocker/     the mod itself (same files the GitHub release ships)
+    ObservationTimeUnlocker/     the mod (same files the GitHub release ships)
         enabled.txt
         Scripts/config.lua
         Scripts/config_defaults.lua
         Scripts/main.lua
         Scripts/otu_session.lua
+
+No changelog, no local docs, no checksums: the player does not need them inside the
+package, and the platform gets the page copy from README.md.
 
 The mod folder sits at the archive root because unreal-shimloader is launched with
 ``--mod-dir`` pointing at a directory whose children are mod directories, so every
@@ -44,7 +47,9 @@ PACKAGING_DIR = REPO_ROOT / "packaging" / "thunderstore"
 DIST_DIR = REPO_ROOT / "dist" / "thunderstore"
 MOD_PREFIX = build_release.ARCHIVE_ROOT
 
-ROOT_FILES = ("manifest.json", "README.md", "CHANGELOG.md", "icon.png")
+# Exactly what Thunderstore requires, plus the instruction-free mod folder.
+# Anything else is dead weight for the player, so it is never packaged.
+ROOT_FILES = ("manifest.json", "README.md", "icon.png")
 LOADER_PREFIX = "Thunderstore-MecchaChameleon_UE4SS-"
 DEPENDENCY_PATTERN = re.compile(r"^[A-Za-z0-9_]+-[A-Za-z0-9_]+-\d+\.\d+\.\d+$")
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9_]{3,64}$")
@@ -134,10 +139,11 @@ def validate(version: str) -> dict:
             raise PackageError(f"README.md does not mention {needle!r}")
 
     changelog_path = PACKAGING_DIR / "CHANGELOG.md"
-    if not changelog_path.is_file():
-        raise PackageError("packaging/thunderstore/CHANGELOG.md is missing")
-    if f"## {version}" not in changelog_path.read_text(encoding="utf-8"):
-        raise PackageError(f"CHANGELOG.md has no '## {version}' section")
+    if changelog_path.is_file():
+        raise PackageError(
+            "packaging/thunderstore/CHANGELOG.md exists but is not shipped; "
+            "delete it so the package stays minimal"
+        )
 
     return manifest
 
