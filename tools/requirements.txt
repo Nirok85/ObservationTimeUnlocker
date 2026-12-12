@@ -3,6 +3,20 @@
 # lupa embeds a real Lua VM, so tests/spec.lua executes the shipped mod code
 # against tests/mock_ue4ss.lua without a separate Lua installation.
 #
+# The gate requires lupa's `lua54` module: UE4SS 4.0.0 embeds Lua 5.4.7, so the
+# syntax check and the behaviour spec must parse/run on Lua 5.4, not on whatever
+# version lupa makes its default. lupa 2.8 ships lua51..lua55 as submodules
+# (`from lupa import lua54`), so `import lupa` alone is not enough.
+#
+# Pinned to a tested range on purpose: lupa is the only real Lua parser the gate
+# has. The spec relies on `LuaRuntime(unpack_returned_tuples=True)` and the lint
+# relies on `loadfile` behaving as a syntax check. An unbounded requirement would
+# let a fresh install change the gate's result without any change in this
+# repository. Tested with lupa 2.8. Installed by:
+#
 #   python -m pip install -r tools/requirements.txt
 #
-lupa>=2.0
+# Pillow is NOT in this file: it is needed only to regenerate
+# packaging/thunderstore/icon.png (`python tools/make_icon.py`), while the gate's
+# `make_icon.py --check` is standard-library only. See THIRD_PARTY.md.
+lupa>=2.8,<3

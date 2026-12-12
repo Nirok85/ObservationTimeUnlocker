@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    name: lint + behaviour spec + archive
+    name: lint + behaviour spec + archives + installer + publisher
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,12 +24,23 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --disable-pip-version-check -r tools/requirements.txt
 
+      # One gate for everything: lint, icon, Lua 5.4 behaviour spec, both archives,
+      # the installer smoke test and the publisher's offline self-test.
       - name: Run the local gate
         run: python tests/run_tests.py
+
+      # A v* tag must name the version main.lua actually builds (OTU-20).
+      - name: Check the tag matches main.lua
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python tools/build_release.py --check-tag "${{ github.ref_name }}"
 
       - name: Build the release archive
         if: startsWith(github.ref, 'refs/tags/v')
         run: python tools/build_release.py
+
+      - name: Verify the built release archive
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python tools/build_release.py --check
 
       - name: Upload the release archive
         if: startsWith(github.ref, 'refs/tags/v')

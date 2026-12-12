@@ -5,9 +5,9 @@
 
 ## Статус
 
-Пакет **[`goodteam/ObservationTimeUnlocker` 1.0.0](https://thunderstore.io/c/meccha-chameleon/p/goodteam/ObservationTimeUnlocker/)**
-опубликован. Страница и скачивание уже работают; в общем списке сообщества пакет
-появится после проверки модератором (`review_status: unreviewed`).
+Актуальные версии и статус пакета смотрите на странице
+[`goodteam/ObservationTimeUnlocker`](https://thunderstore.io/c/meccha-chameleon/p/goodteam/ObservationTimeUnlocker/).
+Исходник описания страницы — `packaging/thunderstore/README.md`.
 
 ## Что уже готово в репозитории
 
@@ -16,13 +16,18 @@
 | `packaging/thunderstore/manifest.json` | имя, версия, описание, зависимости |
 | `packaging/thunderstore/README.md` | текст страницы пакета |
 | `packaging/thunderstore/icon.png` | иконка 256×256 (генерируется `tools/make_icon.py`) |
+| `LICENSE` (корень репозитория) | полный текст MIT, кладётся в пакет |
+| `Mod/ObservationTimeUnlocker/enabled.txt` | пустой маркер мода — источник для `mod/enabled.txt` |
 | `tools/build_thunderstore.py` | сборка и проверка архива |
-| `tools/publish_thunderstore.py` | загрузка через API |
+| `tools/publish_thunderstore.py` | загрузка через API (есть офлайн `--self-test`) |
 
-В архив попадает только необходимое: три файла, которые требует Thunderstore, и
-папка мода. Ни changelog, ни локальной документации, ни контрольных сумм внутри
-нет — игроку они не нужны, а вкладка Changelog на странице просто останется пустой.
-Сборщик и lint падают, если в `packaging/thunderstore/` появится лишний файл.
+В архив попадает только необходимое: три обязательных файла Thunderstore,
+`LICENSE` с полным текстом MIT и папка мода. Ни changelog, ни локальной
+документации, ни контрольных сумм внутри нет — игроку они не нужны, а вкладка
+Changelog на странице просто останется пустой. Сборщик и lint падают, если в
+`packaging/thunderstore/` появится **любой** лишний файл (разрешены ровно
+`manifest.json`, `README.md`, `icon.png`), и если в репозитории пропал пустой
+`enabled.txt`.
 
 Thunderstore требует иконку ровно 256×256, манифест по формату v1 и версию в
 SemVer. Всё это проверяется сборщиком и `tools/lint_lua.py`.
@@ -90,13 +95,21 @@ python tools/publish_thunderstore.py --namespace <Team> --token-file 'C:\private
 manifest.json
 README.md
 icon.png
+LICENSE
 mod/
   enabled.txt
+  Scripts/config_defaults.lua
   Scripts/main.lua
   Scripts/otu_session.lua
-  Scripts/config.lua
-  Scripts/config_defaults.lua
 ```
+
+Маркер `enabled.txt` есть только в Thunderstore-пакете: установка через
+мод-менеджер кладёт файлы в `shimloader/mod/<namespace>-ObservationTimeUnlocker/`
+и не правит `mods.txt`, поэтому моду нужен этот маркер. В GitHub-архиве для
+ручной установки маркера намеренно нет: UE4SS 4.0.0 запускает папку с
+`enabled.txt` даже при `ObservationTimeUnlocker : 0` в `mods.txt` (см.
+[RELEASING.md](RELEASING.md), шаг 4). `Scripts/config.lua` не входит ни в один
+архив: его создаёт сам мод.
 
 Если положить папку мода в корень архива (`ObservationTimeUnlocker/...`), правило
 установки «сплющит» файлы: `Scripts/` пропадёт, и загрузчик не найдёт `main.lua`.
@@ -107,35 +120,72 @@ mod/
 ## Сборка и проверка
 
 ```powershell
-python -m pip install -r tools/requirements.txt   # Pillow нужен для иконки
-python tools/make_icon.py --check                 # иконка совпадает с генератором
-python tools/build_thunderstore.py                # dist/thunderstore/ObservationTimeUnlocker-1.0.0.zip
+python -m pip install -r tools/requirements.txt   # lupa с модулем lua54 — для шлюза
+python tools/make_icon.py --check                 # stdlib; иконка совпадает с закреплённым отпечатком
+python tools/build_thunderstore.py                # dist/thunderstore/ObservationTimeUnlocker-1.0.1.zip
 python tools/build_thunderstore.py --check        # архив совпадает с исходниками
+python tools/publish_thunderstore.py --namespace <Team> --self-test   # офлайн, без сети
 python tests/run_tests.py --only thunderstore     # сборка + раскладка + воспроизводимость
 ```
+
+`tools/requirements.txt` ставит только `lupa`; Pillow в нём нет и для `--check`
+он не нужен. Перерисовка иконки — отдельное действие, требующее Pillow:
+
+```powershell
+python -m pip install Pillow
+python tools/make_icon.py
+```
+
+После перерисовки обновите `ICON_PIXEL_SHA256` в `tools/make_icon.py` тем же
+коммитом, иначе `--check` (и шлюз) упадёт.
 
 Архив детерминированный: одинаковые исходники дают одинаковый SHA-256.
 
 ## Публикация
 
-Сначала «сухой прогон» — он ничего не отправляет, но проверяет пакет и ищет уже
-опубликованную версию:
+Проверки без сети (быстрые, ничего не отправляют):
+
+```powershell
+python tools/publish_thunderstore.py --self-test   # офлайн-тесты публикатора
+python tools/build_thunderstore.py --check
+```
+
+Затем «сухой прогон» — он проверяет пакет, ищет уже опубликованную версию и
+печатает ровно ту команду `--yes`, которую надо выполнить:
 
 ```powershell
 python tools/publish_thunderstore.py --namespace <Team>
+python tools/publish_thunderstore.py --namespace <Team> --community meccha-chameleon
+python tools/publish_thunderstore.py --namespace <Team> --file dist/thunderstore/ObservationTimeUnlocker-1.0.1.zip
 ```
 
-Затем загрузка:
+Печатаемая команда собирается из действующих параметров (`--community`, `--file`,
+источник токена, `--category`), поэтому её копирование не меняет цель и не
+пересобирает другой архив. Токен и его содержимое не печатаются. Затем загрузка:
 
 ```powershell
 python tools/publish_thunderstore.py --namespace <Team> --yes
 ```
 
+Проверка дубликата идёт через авторитетный lookup-эндпоинт
+`/api/experimental/package/<namespace>/<name>/`: `404` — пакета ещё нет (`first
+upload`), `200` — читаются реально опубликованные версии (текущий API отдаёт
+`latest.version_number`, документированный формат — `versions[].version_number`;
+поддерживаются оба). Сетевая ошибка или неожиданный ответ дают `unknown`, а не
+ложное «первая загрузка»; при `--yes` это не блокирует загрузку — сервер сам
+отклонит повтор версии.
+
+Категория `mods` подставляется только для сообщества по умолчанию
+(`meccha-chameleon`). Для другого `--community` укажите `--category` явно, иначе
+пакет уйдёт без категории сообщества.
+
 Скрипт отправляет один `multipart/form-data` запрос на
 `https://thunderstore.io/api/experimental/submission/upload/` с полями `metadata`
 (JSON: `author_name`, `communities`, `community_categories`, `has_nsfw_content`) и
-`file` (сам ZIP), авторизуясь заголовком `Authorization: Bearer <token>`. Токен не
-печатается и не попадает в аргументы.
+`file` (сам ZIP), авторизуясь заголовком `Authorization: Bearer <token>`. Байты
+пакета читаются один раз, проверяются, хешируются и отправляются из одного
+буфера: показанный SHA-256 всегда описывает отправленное. Токен не печатается и
+не попадает в аргументы.
 
 Почему не «usermedia»-флоу из нескольких шагов: он выдаёт presigned-ссылки на
 DigitalOcean Spaces, а Spaces недоступен из некоторых сетей (соединение
@@ -146,7 +196,7 @@ DigitalOcean Spaces, а Spaces недоступен из некоторых се
 
 - веб-форма загрузки на странице сообщества (нужен тот же ZIP);
 - официальный CLI: `dotnet tool install -g tcli`, затем
-  `tcli publish --file dist/thunderstore/ObservationTimeUnlocker-1.0.0.zip`
+  `tcli publish --file dist/thunderstore/ObservationTimeUnlocker-1.0.1.zip`
   из каталога с `thunderstore.toml` (если он есть в проекте).
 
 ## Проверка после публикации
@@ -155,19 +205,19 @@ DigitalOcean Spaces, а Spaces недоступен из некоторых се
    `https://thunderstore.io/c/meccha-chameleon/p/<Team>/ObservationTimeUnlocker/`.
 2. В блоке зависимостей виден `MecchaChameleon_UE4SS`.
 3. Кнопка установки через mod manager работает; после установки в игре в
-   `UE4SS.log` появляется `[ObservationTimeUnlocker] v1.0.0 loaded`.
-4. Иконка, README и Changelog отображаются корректно.
+   `UE4SS.log` появляется `[ObservationTimeUnlocker] v1.0.1 loaded`.
+4. Иконка, README отображаются корректно; `LICENSE` есть в архиве пакета.
 
 ## Обновление версии
 
 Thunderstore **не позволяет перезаписать** опубликованную версию, поэтому:
 
 1. Поднимите версию в `Mod/ObservationTimeUnlocker/Scripts/main.lua`,
-   `Install-ObservationTimeUnlocker.ps1`, `CHANGELOG.md`,
-   `packaging/thunderstore/manifest.json`, `packaging/INSTALL.txt` и в README
+   `packaging/thunderstore/manifest.json`, `CHANGELOG.md`,
+   `packaging/INSTALL.txt`, `Install-ObservationTimeUnlocker.ps1` и в README
    (RU/EN/ZH).
 2. Прогоните `python tests/run_tests.py` — он проверяет совпадение версий.
-3. Соберите архив и опубликуйте новую версию тем же скриптом.
+3. Соберите пакет и опубликуйте новую версию тем же скриптом (см. выше).
 
 Lint сверяет версию манифеста с `main.lua`, поэтому рассинхрон не пройдёт CI.
 

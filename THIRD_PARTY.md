@@ -26,15 +26,23 @@
 | Пакет | Назначение | Лицензия |
 | --- | --- | --- |
 | [Python](https://www.python.org/) 3.9+ | сборка архива, lint, запуск тестов | PSF License |
-| [lupa](https://github.com/scoder/lupa) | встроенный Lua VM для прогона `tests/spec.lua` | MIT |
+| [lupa](https://github.com/scoder/lupa) ≥2.8 | встроенный Lua 5.4 для прогона `tests/spec.lua` и проверки синтаксиса в lint | MIT |
+| [Pillow](https://python-pillow.org/) | **только** перерисовка `packaging/thunderstore/icon.png`; шлюзу и `make_icon.py --check` не нужен | HPND |
 
-`lupa` — тестовая зависимость. Если её нет, `tools/lint_lua.py` честно
-предупреждает, что проверка синтаксиса Lua пропущена, а не делает вид, что она
-прошла.
+`lupa` — обязательная тестовая зависимость: шлюз (`tests/run_tests.py`) и
+`tools/lint_lua.py` берут из неё именно модуль `lua54` (`from lupa import lua54`),
+потому что установленный UE4SS 4.0.0 содержит Lua 5.4.7. Если lupa не
+установлена или в ней нет модуля `lua54`, проверка синтаксиса и тесты поведения
+**падают** с подсказкой установить `tools/requirements.txt`; тихого пропуска с
+предупреждением больше нет.
+
+`Pillow` в `tools/requirements.txt` не входит: `make_icon.py --check` работает на
+стандартной библиотеке и проверяет только закоммиченную иконку. Pillow нужен,
+только если иконку действительно перерисовывают.
 
 ## Ссылки, по которым сверялось поведение
 
-- [Документация UE4SS по Lua API](https://docs.rs/ue4ss/latest/ue4ss/) и
+- [Документация UE4SS по Lua API](https://docs.ue4ss.com/v4.0.0/lua-api.html) и
   [репозиторий UE4SS](https://github.com/UE4SS-RE/RE-UE4SS).
 - [Steam-страница игры](https://store.steampowered.com/app/4704690/) — версия
   клиента и новости патчей.

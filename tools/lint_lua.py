@@ -7,14 +7,32 @@ Two layers:
    leaked credentials, no decompiler fingerprints, no absolute developer paths,
    version consistency across the mod / installer / changelog, documented
    config keys, and a clean archive layout.
-2. A real syntax check of every shipped Lua file through the lupa runtime
-   (skipped, not silently passed, when lupa is unavailable).
+   The forbidden-file scan covers the whole repository working tree (skipping
+   only generated state: .git, dist, graphify-out, __pycache__, .venv, venv,
+   and local task instructions matching FIX-PROMPT-*.txt, which are not
+   repository content and may quote this machine's paths).
+   Suffixes are compared case-insensitively and against the whole lowercased
+   file name, so compound names such as ``payload.exe.config`` are caught.
+   The credential / decompiler / absolute-path text scan covers every text file
+   in that same tree.
+2. A real syntax check of every Lua file under Mod/, tools/ and tests/ through
+   the lupa Lua 5.4 runtime (the version UE4SS 4.0.0 embeds). ``legacy/**`` is
+   deliberately excluded: it is a byte-for-byte frozen prototype that is never
+   shipped or edited, so parsing it would report on code nobody may change.
+   Python files are not Lua-parsed; they are covered by the forbidden-file and
+   text-policy scans above. Text policy still runs over ``legacy/**`` (a leaked
+   key there is just as bad), but only cosmetic whitespace warnings are skipped
+   there because the prototype is frozen byte for byte.
+   When lupa (or its ``lua54`` module) is missing this is an error, not a
+   skip: an unparsed repository is an unknown state, and silently passing it is
+   how broken Lua reaches a release.
 
 Exit code 0 means clean; 1 means at least one finding.
 """
 
 from __future__ import annotations
 
+import fnmatch
 import re
 import sys
 from pathlib import Path
@@ -23,7 +41,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MOD_DIR = REPO_ROOT / "Mod" / "ObservationTimeUnlocker"
 SCRIPTS_DIR = MOD_DIR / "Scripts"
 
-# File types that must never enter the repository or the archive.
+# File types that must never enter the repository or the archive. Matching is
+# case-insensitive and against the whole lowercased name (see
+# check_forbidden_files), so a compound `.exe.config` entry really matches
+# `payload.EXE.CONFIG`; comparing Path.suffix alone never could.
 FORBIDDEN_SUFFIXES = {
     ".dll", ".exe", ".pak", ".ucas", ".utoc", ".sig", ".pdb",
     ".uasset", ".umap", ".bin", ".dmp", ".exe.config",
@@ -31,6 +52,19 @@ FORBIDDEN_SUFFIXES = {
 
 # Legitimate binary assets (the Thunderstore icon); skipped by the text scanners.
 BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".zip"}
+
+# Generated/downloaded state, never project sources. dist/ holds ZIPs the lint
+# itself may have just built; graphify-out/ is analysis output.
+SKIP_DIRS = {".git", "dist", "graphify-out", "__pycache__", ".venv", "venv"}
+
+# Local instruction files supplied by the person running a task. They are not
+# repository content (they must never be committed) and legitimately quote this
+# machine's absolute paths, so every working-tree scan skips them.
+LOCAL_INPUT_PATTERNS = ("FIX-PROMPT-*.txt",)
+
+# The Lua files the project maintains and the syntax check parses. legacy/** is
+# deliberately not here: it is a frozen byte-for-byte prototype (see docstring).
+LUA_ROOTS = (MOD_DIR, REPO_ROOT / "tools", REPO_ROOT / "tests")
 
 # Credential shapes. The build must never ship a key, even in an example.
 SECRET_PATTERNS = (
@@ -88,34 +122,82 @@ def mod_version() -> str:
     return match.group(1) if match else ""
 
 
+def lua_files() -> list[Path]:
+    """Every Lua file the project maintains: Mod/, tools/ and tests/."""
+    found: set[Path] = set()
+    for root_dir in LUA_ROOTS:
+        for path in root_dir.rglob("*.lua"):
+            if path.is_file():
+                found.add(path.resolve())
+    return [Path(path) for path in sorted(found)]
+
+
 def check_lua_syntax(findings: Findings) -> None:
     try:
-        from lupa import LuaRuntime
+        from lupa import lua54
     except ImportError:
-        findings.warn("lupa is not installed; Lua syntax check skipped "
-                      "(pip install -r tools/requirements.txt)")
+        # A skipped check is an unknown state, not a clean one: exiting 0 here
+        # used to report a full pass for a repository whose Lua was never parsed.
+        findings.error(
+            "lupa with its lua54 module is not installed, so the Lua syntax check "
+            "could not run; install it with: "
+            f"{sys.executable} -m pip install -r tools/requirements.txt"
+        )
+        return
+    if lua54.LUA_VERSION != (5, 4):
+        # The shipped mod runs inside UE4SS 4.0.0, whose DLL embeds Lua 5.4.7.
+        # Parsing with another Lua version tests a language the game never runs (OTU-22).
+        findings.error(
+            f"the Lua syntax check must run on Lua 5.4 (UE4SS 4.0.0 embeds 5.4.7), "
+            f"but lupa.lua54 reports {lua54.LUA_VERSION}"
+        )
         return
 
-    lua = LuaRuntime()
-    for path in sorted(SCRIPTS_DIR.glob("*.lua")) + [REPO_ROOT / "tests" / "spec.lua",
-                                                     REPO_ROOT / "tests" / "mock_ue4ss.lua"]:
-        if not path.is_file():
-            continue
+    lua = lua54.LuaRuntime()
+    for path in lua_files():
         loaded, err = lua.eval("function(p) local f, e = loadfile(p); return f ~= nil, e end")(str(path))
         if not loaded:
             findings.error(f"Lua syntax error in {path.relative_to(REPO_ROOT)}: {err}")
 
 
-def check_source_text(findings: Findings) -> None:
-    sources = (sorted(MOD_DIR.rglob("*"))
-               + sorted((REPO_ROOT / "tests").glob("*.lua"))
-               + sorted((REPO_ROOT / "packaging").rglob("*")))
-    for path in sources:
+def repository_files() -> list[Path]:
+    """Every regular file in the working tree, minus generated state."""
+    files: list[Path] = []
+    for path in REPO_ROOT.rglob("*"):
         if not path.is_file():
             continue
         relative = path.relative_to(REPO_ROOT)
-        if path.suffix in FORBIDDEN_SUFFIXES:
-            findings.error(f"forbidden file type in the mod tree: {relative}")
+        if any(part in SKIP_DIRS for part in relative.parts):
+            continue
+        if any(fnmatch.fnmatch(path.name, pattern) for pattern in LOCAL_INPUT_PATTERNS):
+            continue
+        files.append(path)
+    return sorted(files)
+
+
+def check_forbidden_files(findings: Findings) -> None:
+    """No game binary or other forbidden file type anywhere in the repository."""
+    for path in repository_files():
+        lowered = path.name.lower()
+        if any(lowered.endswith(suffix) for suffix in FORBIDDEN_SUFFIXES):
+            findings.error(f"forbidden file type in the repository: {path.relative_to(REPO_ROOT)}")
+
+
+def check_source_text(findings: Findings) -> None:
+    # The whole repository, not only the shipped tree: a leaked key or a local
+    # absolute path is just as bad in a script, a workflow or a document.
+    # Python files, workflows and old prototype sources are covered here too;
+    # only the generated directories in SKIP_DIRS are skipped.
+    self_path = Path(__file__).resolve()
+    for path in repository_files():
+        if path.resolve() == self_path:
+            continue
+        relative = path.relative_to(REPO_ROOT)
+        lowered = path.name.lower()
+        if any(lowered.endswith(suffix) for suffix in FORBIDDEN_SUFFIXES):
+            # Already reported by check_forbidden_files; binary content would only
+            # add a misleading "not valid UTF-8" finding.
+            continue
         if path.suffix.lower() in BINARY_SUFFIXES:
             continue
         try:
@@ -134,7 +216,12 @@ def check_source_text(findings: Findings) -> None:
             if re.search(pattern, text):
                 findings.error(f"absolute developer path in {relative} (pattern {pattern})")
 
-        if path.suffix == ".lua" or path.suffix == ".md":
+        if path.suffix.lower() in (".lua", ".md"):
+            if relative.parts and relative.parts[0] == "legacy":
+                # Frozen byte-for-byte prototype: text policy (secrets, paths,
+                # decompiler traces, UTF-8) still applies above, but cosmetic
+                # whitespace warnings would ask for edits nobody may make.
+                continue
             if "\t" in text:
                 findings.warn(f"tab character in {relative}")
             trailing = [i + 1 for i, line in enumerate(text.splitlines()) if line != line.rstrip()]
@@ -164,14 +251,21 @@ def check_mod_tree(findings: Findings) -> None:
 
 
 def check_log_prefix(findings: Findings) -> None:
-    for path in [SCRIPTS_DIR / "main.lua", SCRIPTS_DIR / "otu_session.lua"]:
-        text = path.read_text(encoding="utf-8")
-        # Only the two helpers may call print directly, and both use the tag.
-        for match in re.finditer(r"print\(", text):
-            window = text[match.start(): match.start() + 120]
+    # Every maintained Lua file (Mod/, tools/, tests/), not only the shipped pair.
+    for path in lua_files():
+        lines = path.read_text(encoding="utf-8").splitlines()
+        # Report every offender, not just the first one per file.
+        for number, line in enumerate(lines, 1):
+            if "print(" not in line:
+                continue
+            if line.lstrip().startswith("--"):
+                # A comment may legitimately mention print() without logging.
+                continue
+            window = "\n".join(lines[number - 1: number + 2])
             if "[ObservationTimeUnlocker" not in window:
-                findings.warn(f"print() without the mod tag in {path.name}")
-                break
+                findings.warn(
+                    f"print() without the mod tag in {path.relative_to(REPO_ROOT)}:{number}"
+                )
 
 
 def check_versions(findings: Findings) -> None:
@@ -239,22 +333,46 @@ def check_docs(findings: Findings) -> None:
         text = license_file.read_text(encoding="utf-8")
         if "MIT License" not in text:
             findings.error("LICENSE is not the expected MIT text")
+        if "Copyright (c) " not in text:
+            findings.error("LICENSE has no copyright line; both archives must carry it")
 
 
 def _github_slug(heading: str) -> str:
-    """Approximate GitHub's heading anchors (Cyrillic kept, punctuation dropped)."""
-    text = heading.strip().lower()
-    text = re.sub(r"[^\w\s\-а-яё]", "", text)
+    """GitHub's heading anchor, as far as it can be reproduced without a DOM.
+
+    Lowercase, drop punctuation, turn spaces into hyphens, keep letters from any
+    script. Inline markup is resolved first (`[text](url)` and `` `code` ``), which
+    the previous version did not do, so `## `foo`` used to produce `foo` only by
+    luck and `## [Foo](bar.md)` produced `foobarbar`. Still not modelled: raw HTML
+    tags, emoji and non-ASCII punctuation.
+    """
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+    text = re.sub(r"`([^`]*)`", r"\1", text)
+    text = text.strip().lower()
+    text = re.sub(r"[^\w\s\-]", "", text, flags=re.UNICODE)
     return text.replace(" ", "-")
+
+
+def _heading_slugs(text: str) -> set[str]:
+    """Every anchor a document defines, including GitHub's -1/-2 duplicates."""
+    slugs: set[str] = set()
+    seen: dict[str, int] = {}
+    for match in re.finditer(r"^#{1,6}\s+(.+)$", text, re.MULTILINE):
+        slug = _github_slug(match.group(1))
+        if slug in seen:
+            seen[slug] += 1
+            slugs.add(f"{slug}-{seen[slug]}")
+        else:
+            seen[slug] = 0
+            slugs.add(slug)
+    return slugs
 
 
 def check_markdown_links(findings: Findings) -> None:
     documents = [path for path in REPO_ROOT.rglob("*.md")
                  if ".git" not in path.parts and "dist" not in path.parts]
     anchors = {
-        path.resolve(): {_github_slug(match.group(1))
-                         for match in re.finditer(r"^#{1,6}\s+(.+)$", path.read_text(encoding="utf-8"),
-                                                  re.MULTILINE)}
+        path.resolve(): _heading_slugs(path.read_text(encoding="utf-8"))
         for path in documents
     }
     for path in documents:
@@ -380,10 +498,11 @@ def check_thunderstore(findings: Findings) -> None:
             findings.warn("thunderstore README has no manual install path (mods.txt)")
 
     allowed = {"manifest.json", "README.md", "icon.png"}
-    present = {path.name for path in package_dir.iterdir() if path.is_file()}
+    present = {path.name for path in package_dir.iterdir()}
     for extra in sorted(present - allowed):
         findings.error(
-            f"packaging/thunderstore/{extra} is not shipped; the package must stay minimal"
+            f"packaging/thunderstore/{extra} is not shipped; exactly "
+            f"{sorted(allowed)} are allowed in the package directory"
         )
     for missing in sorted(allowed - present):
         findings.error(f"packaging/thunderstore/{missing} is missing")
@@ -395,6 +514,7 @@ def check_thunderstore(findings: Findings) -> None:
 def main() -> int:
     findings = Findings()
     check_mod_tree(findings)
+    check_forbidden_files(findings)
     check_source_text(findings)
     check_lua_syntax(findings)
     check_log_prefix(findings)

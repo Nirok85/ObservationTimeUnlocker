@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Thunderstore package for ObservationTimeUnlocker.
+"""Build and verify the Thunderstore package for ObservationTimeUnlocker.
 
 Layout (Thunderstore v1 manifest format), containing only what the platform
 requires plus the mod itself:
@@ -7,15 +7,22 @@ requires plus the mod itself:
     manifest.json                required by Thunderstore
     README.md                    required by Thunderstore (rendered as the page)
     icon.png                     256x256 PNG, required by Thunderstore
-    mod/                         same files the GitHub release ships, laid out so the
-        enabled.txt              community install rules place them under
-        Scripts/config.lua       ue4ss/Mods/<namespace>-ObservationTimeUnlocker/
-        Scripts/config_defaults.lua
-        Scripts/main.lua
+    LICENSE                      full MIT notice, required by the project licence
+    mod/                         same files the GitHub release ships (plus the
+        enabled.txt              marker UE4SS/mod managers expect), laid out so the
+        Scripts/config_defaults.lua   community install rules place them under
+        Scripts/main.lua              ue4ss/Mods/<namespace>-ObservationTimeUnlocker/
         Scripts/otu_session.lua
 
 No changelog, no local docs, no checksums: the player does not need them inside the
-package, and the platform gets the page copy from README.md.
+package, and the platform gets the page copy from README.md. Any other file in
+``packaging/thunderstore/`` is rejected by validate() so the package cannot pick up
+stray working files.
+
+Unlike the GitHub release archive, this package DOES ship ``enabled.txt``: the mod
+manager install path relies on that marker and there is no ``mods.txt`` entry to
+control. The marker stays in the repository for exactly this builder (the release
+builder excludes it; see tools/build_release.py and OTU-06).
 
 The mod files sit under a single top-level ``mod/`` directory because Thunderstore's
 MECCHA CHAMELEON install rules register ``mod/`` as the route that is copied to
@@ -33,6 +40,7 @@ Output: dist/thunderstore/ObservationTimeUnlocker-<version>.zip
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import re
 import struct
@@ -49,9 +57,11 @@ PACKAGING_DIR = REPO_ROOT / "packaging" / "thunderstore"
 DIST_DIR = REPO_ROOT / "dist" / "thunderstore"
 MOD_PREFIX = "mod"
 
-# Exactly what Thunderstore requires, plus the instruction-free mod folder.
-# Anything else is dead weight for the player, so it is never packaged.
-ROOT_FILES = ("manifest.json", "README.md", "icon.png")
+# Exactly what Thunderstore requires, plus the licence notice. LICENSE is read
+# from the repository root; the other three files live in packaging/thunderstore/.
+PACKAGING_FILES = ("manifest.json", "README.md", "icon.png")
+ROOT_FILES = PACKAGING_FILES + (build_release.LICENSE_NAME,)
+MOD_FILES = (build_release.ENABLED_MARKER,) + build_release.SHIPPED_FILES
 LOADER_PREFIX = "Thunderstore-MecchaChameleon_UE4SS-"
 DEPENDENCY_PATTERN = re.compile(r"^[A-Za-z0-9_]+-[A-Za-z0-9_]+-\d+\.\d+\.\d+$")
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9_]{3,64}$")
@@ -84,7 +94,38 @@ def png_size(data: bytes) -> tuple[int, int]:
     return width, height
 
 
+def check_packaging_files() -> None:
+    """Allow exactly manifest.json, README.md and icon.png in the packaging dir.
+
+    The old check rejected one hardcoded stray name (CHANGELOG.md); every other
+    extra file slipped through. The package must stay minimal, so anything else
+    is an error (OTU-23).
+    """
+    if not PACKAGING_DIR.is_dir():
+        raise PackageError("packaging/thunderstore/ is missing")
+    unexpected = sorted(
+        entry.name for entry in PACKAGING_DIR.iterdir() if entry.name not in PACKAGING_FILES
+    )
+    if unexpected:
+        raise PackageError(
+            "packaging/thunderstore/ contains entries that are not shipped: "
+            f"{unexpected}; only {list(PACKAGING_FILES)} may be present"
+        )
+
+
+def check_enabled_marker() -> bytes:
+    """The repository enabled.txt is the marker source and must stay empty."""
+    path = build_release.MOD_DIR / build_release.ENABLED_MARKER
+    if not path.is_file():
+        raise PackageError(f"missing marker source: {build_release.ENABLED_MARKER}")
+    data = path.read_bytes()
+    if data.strip():
+        raise PackageError(f"{build_release.ENABLED_MARKER} must be an empty marker file")
+    return data
+
+
 def validate(version: str) -> dict:
+    check_packaging_files()
     manifest = read_manifest()
 
     expected_keys = {"name", "version_number", "website_url", "description", "dependencies"}
@@ -140,23 +181,25 @@ def validate(version: str) -> dict:
         if needle not in readme:
             raise PackageError(f"README.md does not mention {needle!r}")
 
-    changelog_path = PACKAGING_DIR / "CHANGELOG.md"
-    if changelog_path.is_file():
-        raise PackageError(
-            "packaging/thunderstore/CHANGELOG.md exists but is not shipped; "
-            "delete it so the package stays minimal"
-        )
+    # The full MIT notice must ship in the package (OTU-18); build_release owns
+    # the single source-of-truth copy and its MIT/copyright validation.
+    try:
+        build_release.license_bytes()
+    except build_release.BuildError as exc:
+        raise PackageError(str(exc)) from exc
 
+    check_enabled_marker()
     return manifest
 
 
 def collect(version: str) -> list[tuple[str, bytes]]:
     validate(version)
     entries: list[tuple[str, bytes]] = []
-    for name in ROOT_FILES:
+    for name in PACKAGING_FILES:
         path = PACKAGING_DIR / name
         entries.append((name, path.read_bytes()))
-    for relative in build_release.SHIPPED_FILES:
+    entries.append((build_release.LICENSE_NAME, build_release.license_bytes()))
+    for relative in MOD_FILES:
         path = build_release.MOD_DIR / relative
         if not path.is_file():
             raise PackageError(f"missing mod file: {relative}")
@@ -166,6 +209,32 @@ def collect(version: str) -> list[tuple[str, bytes]]:
 
 def archive_path(version: str, out_dir: Path = DIST_DIR) -> Path:
     return out_dir / f"ObservationTimeUnlocker-{version}.zip"
+
+
+def check_bytes(payload: bytes) -> list[str]:
+    """Validate a package held in memory (publisher: hash and upload one buffer).
+
+    Takes the exact bytes that will be hashed and uploaded, so the validated
+    artifact and the sent artifact cannot diverge (OTU-21). Returns a list of
+    problems; structural source/manifest errors raise PackageError.
+    """
+    expected = dict(collect(build_release.read_version()))
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(payload))
+    except (OSError, zipfile.BadZipFile) as exc:
+        return [f"package is not a valid zip: {exc}"]
+
+    problems: list[str] = []
+    with archive:
+        names = sorted(archive.namelist())
+        if names != sorted(expected):
+            problems.append(f"unexpected entry set: {names}")
+        for name, data in expected.items():
+            if name not in names:
+                continue
+            if archive.read(name) != data:
+                problems.append(f"content differs from source: {name}")
+    return problems
 
 
 def build(out_dir: Path = DIST_DIR) -> Path:
@@ -184,16 +253,7 @@ def check(out_dir: Path = DIST_DIR) -> list[str]:
     target = archive_path(version, out_dir)
     if not target.is_file():
         return [f"archive not found: {target}"]
-    expected = dict(collect(version))
-    problems: list[str] = []
-    with zipfile.ZipFile(target) as archive:
-        names = sorted(archive.namelist())
-        if names != sorted(expected):
-            problems.append(f"unexpected entry set: {names}")
-        for name, data in expected.items():
-            if name in names and archive.read(name) != data:
-                problems.append(f"content differs from source: {name}")
-    return problems
+    return check_bytes(target.read_bytes())
 
 
 def main(argv: list[str]) -> int:
@@ -217,7 +277,7 @@ def main(argv: list[str]) -> int:
         print(f"FAIL {exc}")
         return 1
 
-    print(f"built {target.relative_to(REPO_ROOT)}")
+    print(f"built {build_release.display(target)}")
     print(f"sha256 {build_release.sha256(target)}")
     return 0
 

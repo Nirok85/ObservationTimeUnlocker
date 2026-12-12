@@ -1,10 +1,22 @@
-ObservationTimeUnlocker v1.0.0
+ObservationTimeUnlocker v1.0.1
 =============================
 
 What this is
   A UE4SS Lua mod for MECCHA CHAMELEON (Unreal Engine 5.6). It removes the
   hunter wait in Chicken mode on the host of a private lobby that allows mods.
   Lua only: no .dll, no game files.
+
+What is in this archive
+  INSTALL.txt                this file
+  LICENSE                    MIT license text
+  ObservationTimeUnlocker/   the mod itself
+    Scripts/config_defaults.lua
+    Scripts/main.lua
+    Scripts/otu_session.lua
+
+  There is no enabled.txt and no Scripts/config.lua here: for a manual install
+  the mods.txt entry is the only activation, and the mod creates
+  Scripts/config.lua on its first launch.
 
 Requirements
   UE4SS 4.0.0 must already be installed in the game.
@@ -17,19 +29,37 @@ Install
          ObservationTimeUnlocker : 1
   4. Start the game, open <Game>\Chameleon\Binaries\Win64\ue4ss\UE4SS.log
      and look for:
-         [ObservationTimeUnlocker] v1.0.0 loaded
+         [ObservationTimeUnlocker] v1.0.1 loaded
+     That line only means the script started, before the hooks are installed.
+     A later line, "Chicken hunter wait <old> -> <new> (...)", means the timer
+     was actually changed.
 
-  The installed tree must look exactly like this:
-    Mods\ObservationTimeUnlocker\enabled.txt
-    Mods\ObservationTimeUnlocker\Scripts\config.lua
+  The installed tree:
     Mods\ObservationTimeUnlocker\Scripts\config_defaults.lua
+    Mods\ObservationTimeUnlocker\Scripts\config.lua   (created on first launch)
     Mods\ObservationTimeUnlocker\Scripts\main.lua
     Mods\ObservationTimeUnlocker\Scripts\otu_session.lua
 
+Enable and disable
+  A manual install is enabled only by the "ObservationTimeUnlocker : 1" line in
+  mods.txt. To disable it, set that line to 0 or delete it; the folder can stay.
+  A folder copied from this archive has no enabled.txt, so "0" really disables
+  the mod.
+
+  If the folder contains enabled.txt (for example, it came from a mod-manager
+  install), UE4SS loads the mod regardless of mods.txt: "0" will not disable it.
+  Delete the folder or that file.
+
+  Thunderstore / mod-manager installs are enabled and disabled in the manager;
+  do not edit mods.txt for those.
+
 Settings
-  Edit only ObservationTimeUnlocker\Scripts\config.lua; it survives updates.
-  target_wait = 0 removes the wait, target_wait = 3 only shortens it.
-  debug_log = true writes the reason a round was skipped to UE4SS.log.
+  Edit only ObservationTimeUnlocker\Scripts\config.lua; it is created on first
+  launch and survives updates. target_wait accepts 0..3600 seconds. The game's
+  integer timer rounds fractions down. Zero removes the wait; higher values
+  increase it. debug_log = true writes the reason a
+  round was skipped to UE4SS.log. Changes apply on the next script load:
+  restart the game (or reload the mod) after editing.
 
 Uninstall
   Delete the ObservationTimeUnlocker folder and remove the line from mods.txt.
@@ -37,18 +67,25 @@ Uninstall
 
 Limits
   Host only, Chicken mode only, private lobbies with mods allowed only.
+  The shortened value stays between rounds while the lobby qualifies; the
+  original returns when the lobby stops qualifying.
+  Not shipped here: the PowerShell installer. It is only for a repository
+  checkout (it needs Mod\ObservationTimeUnlocker next to it).
 
-Full documentation, installer and source
+Full documentation and source
   https://github.com/Nirok85/ObservationTimeUnlocker
 
 Русский
   Требуется установленный UE4SS 4.0.0. Скопируйте папку ObservationTimeUnlocker
   в <Игра>\Chameleon\Binaries\Win64\ue4ss\Mods\ и добавьте строку
-  ObservationTimeUnlocker : 1 в mods.txt. Настройки — Scripts\config.lua.
-  Документация: https://github.com/Nirok85/ObservationTimeUnlocker
+  ObservationTimeUnlocker : 1 в mods.txt. Настройки — Scripts\config.lua
+  (создаётся при первом запуске). Между раундами в подходящем лобби пауза
+  остаётся сокращённой. Документация:
+  https://github.com/Nirok85/ObservationTimeUnlocker
 
 中文
   需要先安装 UE4SS 4.0.0。把 ObservationTimeUnlocker 文件夹复制到
   <游戏目录>\Chameleon\Binaries\Win64\ue4ss\Mods\，并在 mods.txt 中加入
-  ObservationTimeUnlocker : 1。设置见 Scripts\config.lua。
-  文档：https://github.com/Nirok85/ObservationTimeUnlocker
+  ObservationTimeUnlocker : 1。设置见 Scripts\config.lua（首次启动时创建）。
+  在符合条件的大厅中，缩短后的等待会保持到下一个回合。文档：
+  https://github.com/Nirok85/ObservationTimeUnlocker
