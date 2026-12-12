@@ -159,7 +159,8 @@ and says nothing about whether the timer was applied. The second appears when th
 engine accepted the new value (`45` is the original; yours will differ). The third
 appears when the mod put the original value back after leaving the target state.
 
-If there are no lines, or something does not work:
+If the log contains only the startup line, the timer may already have the
+requested value. Check the following cases:
 
 - the mod is not enabled in `mods.txt`, or sits in the wrong folder;
 - you are not the host, are not in Chicken, or the session is public / mods-blocked —
@@ -222,12 +223,10 @@ whole seconds, so the mod rounds fractional targets down.
    successful read-back.
 
 Timer ownership does not end with the round: while the lobby qualifies the mod
-re-applies the value on every eligible hook, so the shortened timer stays between
-rounds and the next round also starts without the wait. The original comes back
-when the mode or the session stops qualifying. A map change is not a restore:
-the old world's record is dropped and the mod applies the timer again in the new
-world. If a restore fails, the rollback record is kept and the attempt is retried
-on the next eligible hook.
+re-applies the value on eligible hooks and keeps it between rounds. When a map
+change is detected, the old world's record is dropped. The mod rechecks the
+policy in the new world. If a restore fails, the rollback record is kept and
+the attempt is retried on the next eligible hook.
 
 Every Blueprint fact (property name, `GameTimerClear` ordering, `IsPrivate` /
 `SessionTag` layout, `SearchTag_37` semantics) and the complete hook list:
